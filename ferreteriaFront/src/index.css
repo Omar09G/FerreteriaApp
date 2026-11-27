@@ -51,7 +51,12 @@
   --error-solid: var(--red-700);
   --error-solid-hover: var(--red-800);
   --info: var(--blue-700);
-  --sidebar: #25160f;
+  --sidebar: var(--brand-50);
+  --sidebar-foreground: var(--ink);
+  --sidebar-muted: var(--muted);
+  --sidebar-hover: var(--brand-100);
+  --sidebar-active: var(--primary);
+  --sidebar-active-foreground: var(--on-primary);
 
   /* Series de datos */
   --chart-1: var(--brand-700);
@@ -83,7 +88,12 @@
   --error-solid: var(--red-900);
   --error-solid-hover: var(--red-800);
   --info: var(--blue-300);
-  --sidebar: #1e140f;
+  --sidebar: #2b2019;
+  --sidebar-foreground: var(--ink);
+  --sidebar-muted: var(--muted);
+  --sidebar-hover: var(--line);
+  --sidebar-active: var(--primary);
+  --sidebar-active-foreground: var(--on-primary);
   --chart-1: #fb923c;
   --chart-2: #fbbf24;
   --chart-3: #60a5fa;
@@ -113,6 +123,11 @@
   --color-error-solid-hover: var(--error-solid-hover);
   --color-info: var(--info);
   --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-hover: var(--sidebar-hover);
+  --color-sidebar-active: var(--sidebar-active);
+  --color-sidebar-active-foreground: var(--sidebar-active-foreground);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);

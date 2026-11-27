@@ -375,7 +375,7 @@ function SidebarNav() {
         if (visibles.length === 0) return null;
         return (
           <div key={grupo.clave}>
-            <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-white/60">
+            <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-sidebar-muted">
               {t(`appshell.grupos.${grupo.clave}`)}
             </p>
             <ul className="space-y-0.5">
@@ -386,8 +386,8 @@ function SidebarNav() {
                     className={({ isActive }) =>
                       `flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors ${
                         isActive
-                          ? "bg-white/15 font-medium text-white"
-                          : "text-white/80 hover:bg-white/10"
+                          ? "bg-sidebar-active font-medium text-sidebar-active-foreground"
+                          : "text-sidebar-foreground hover:bg-sidebar-hover"
                       }`
                     }
                   >
@@ -446,16 +446,16 @@ function UsuarioPerfil({ usuario }: { usuario: Usuario }) {
   const roles = usuario.roles?.length ? usuario.roles.join(", ") : "Sin rol";
 
   return (
-      <div className="flex items-center gap-2 text-sm text-white/80">
+      <div className="flex items-center gap-2 text-sm text-sidebar-foreground">
       <span
-          className="flex h-8 w-8 select-none items-center justify-center rounded-full bg-white/15 font-semibold uppercase"
+          className="flex h-8 w-8 select-none items-center justify-center rounded-full bg-sidebar-hover font-semibold uppercase text-primary"
           aria-hidden="true"
       >
         {inicial}
       </span>
         <div className="min-w-0 leading-tight">
-          <p className="truncate font-medium text-white">{nombre}</p>
-          <p className="truncate text-[11px] text-white/60">{roles}</p>
+          <p className="truncate font-medium text-sidebar-foreground">{nombre}</p>
+          <p className="truncate text-[11px] text-sidebar-muted">{roles}</p>
         </div>
       </div>
   );
@@ -491,18 +491,18 @@ export function AppShell() {
         {/* Sidebar escritorio */}
         <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col bg-sidebar lg:flex">
           {/* Cabecera Sidebar */}
-          <div className="flex h-14 items-center gap-2 border-b border-white/10 px-4">
+          <div className="flex h-14 items-center gap-2 border-b border-line px-4">
           <span
-              className="flex h-7 w-7 select-none items-center justify-center rounded bg-white text-lg font-black text-sidebar"
+              className="flex h-7 w-7 select-none items-center justify-center rounded bg-primary text-lg font-black text-on-primary"
               aria-hidden="true"
           >
             T
           </span>
             <div className="leading-tight">
-              <p className="text-sm font-semibold text-white">
+              <p className="text-sm font-semibold text-sidebar-foreground">
                 {t("appshell.marca")} - {appVersion}
               </p>
-              <p className="text-[11px] text-white/60">
+              <p className="text-[11px] text-sidebar-muted">
                 {t("appshell.subtitulo")}
               </p>
             </div>
@@ -512,7 +512,7 @@ export function AppShell() {
           <SidebarNav />
 
           {/* Footer Sidebar (Fijo abajo con mt-auto) */}
-          <div className="mt-auto border-t border-white/10 p-3">
+          <div className="mt-auto border-t border-line p-3">
             {usuario && <UsuarioPerfil usuario={usuario} />}
 
             <div className="mt-2 flex flex-col gap-1">
@@ -520,7 +520,7 @@ export function AppShell() {
                   variant="ghost"
                   size="sm"
                   onClick={cerrarSesion}
-                  className="w-full justify-start text-white hover:bg-white/10"
+                  className="w-full justify-start text-sidebar-foreground hover:bg-sidebar-hover"
               >
                 <LogOut className="mr-2 h-4 w-4" />
                 {t("appshell.cerrarSesion")}
@@ -529,7 +529,7 @@ export function AppShell() {
                   variant="ghost"
                   size="sm"
                   onClick={() => setPasswordAbierto(true)}
-                  className="w-full justify-start text-white hover:bg-white/10"
+                  className="w-full justify-start text-sidebar-foreground hover:bg-sidebar-hover"
                   aria-label="Cambiar contraseña"
               >
                 <KeyRound className="mr-2 h-4 w-4" />
@@ -545,18 +545,18 @@ export function AppShell() {
               type="button"
               onClick={() => setMenuAbierto(true)}
               aria-label={t("appshell.abrirMenu")}
-              className="rounded p-1 text-white hover:bg-white/10 transition-colors"
+              className="rounded p-1 text-sidebar-foreground hover:bg-sidebar-hover transition-colors"
           >
             <Menu className="h-6 w-6" />
           </button>
-          <p className="text-sm font-semibold text-white">
+          <p className="text-sm font-semibold text-sidebar-foreground">
             {t("appshell.marca")}
           </p>
           <button
               type="button"
               onClick={cerrarSesion}
               aria-label={t("appshell.cerrarSesion")}
-              className="rounded p-1 text-white hover:bg-white/10 transition-colors"
+              className="rounded p-1 text-sidebar-foreground hover:bg-sidebar-hover transition-colors"
           >
             <LogOut className="h-5 w-5" />
           </button>
@@ -576,15 +576,15 @@ export function AppShell() {
                   aria-hidden="true"
               />
               <aside className="flex w-72 flex-col bg-sidebar shadow-xl">
-                <div className="flex h-14 items-center justify-between border-b border-white/10 px-4">
-                  <p className="text-sm font-semibold text-white">
+                <div className="flex h-14 items-center justify-between border-b border-line px-4">
+                  <p className="text-sm font-semibold text-sidebar-foreground">
                     {t("appshell.menu")}
                   </p>
                   <button
                       type="button"
                       onClick={() => setMenuAbierto(false)}
                       aria-label={t("appshell.cerrarMenu")}
-                      className="rounded p-1 text-white/80 hover:bg-white/10 transition-colors"
+                      className="rounded p-1 text-sidebar-muted hover:bg-sidebar-hover transition-colors"
                   >
                     <X className="h-5 w-5" />
                   </button>
@@ -597,7 +597,7 @@ export function AppShell() {
 
                 {/* Perfil opcional en la parte baja del móvil */}
                 {usuario && (
-                    <div className="border-t border-white/10 p-4">
+                    <div className="border-t border-line p-4">
                       <UsuarioPerfil usuario={usuario} />
                     </div>
                 )}
