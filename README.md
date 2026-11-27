@@ -34,8 +34,8 @@ flowchart LR
     end
 
     subgraph COMPOSE["podman compose (ferreteriaDB/deploy)"]
-        FE["frontend :8080→80"]
-        BE["backend :8081→8080"]
+        FE["frontend :8080→80<br/>:8443→443 TLS"]
+        BE["backend :8081→8080 TLS"]
         PGB["pgbouncer :6432"]
         PG["postgres :5432<br/>(admin directo)"]
         REPL["réplica :5433<br/>(solo lectura)"]
@@ -94,10 +94,11 @@ Notas:
 ## Quickstart (todo el stack)
 
 ```bash
-# 1) Base de datos (PostgreSQL + PgBouncer)
-cd ferreteriaDB/deploy && cp .env.example .env && podman compose up -d
+# 1) Base de datos (PostgreSQL + PgBouncer) + TLS de prueba
+cd ferreteriaDB/deploy && cp .env.example .env && ./scripts/gen-dev-cert.sh && podman compose up -d
 
 # 2) Backend (aplica migraciones al arrancar; Gradle carga `.env` solo con JWT_SECRET, obligatorio sin default)
+#    El .env incluye PG_SSL_PARAMS para el TLS backend→PgBouncer del compose.
 cd ../../ferreteriaBackend
 ./gradlew bootRun
 
@@ -208,8 +209,8 @@ observabilidad van en contenedores (`ferreteriaDB/deploy`, red `db-net`/`app-net
 | Floci S3 (fotos + PDFs) | `ferreteria-floci` | 4566 | S3 local; proveedor predeterminado, publicado solo en loopback |
 | MinIO legado (opcional) | `ferreteria-minio` | 9000 / 9001 | Solo con `--profile minio-legacy`; upstream archivado |
 | Floci UI | — | — | Deshabilitada por defecto; no se monta el socket de Podman/Docker |
-| Backend contenerizado (opcional) | `ferreteria-backend` | 8081 | swagger/health directo; dentro de compose usa `FLOCI_ENDPOINT=http://floci:4566` |
-| Frontend contenerizado (opcional) | `ferreteria-frontend` | 8080 | Nginx `:80`; solo prod/staging (choca con bootRun) |
+| Backend contenerizado (opcional) | `ferreteria-backend` | 8081 | HTTPS swagger/health directo; dentro de compose usa `FLOCI_ENDPOINT=http://floci:4566` |
+| Frontend contenerizado (opcional) | `ferreteria-frontend` | 8080 / 8443 | Nginx `:80` redirige a `:443` (HTTPS); solo prod/staging (choca con bootRun) |
 | RabbitMQ (notificaciones) | `ferreteria-rabbitmq` | 5672 + 15672 | AMQP (`RABBITMQ_USER/PASSWORD`) y consola mgmt http://localhost:15672 |
 | Mailpit (email dev) | `ferreteria-mailpit` | 1025 + 8025 | SMTP de mentira; bandeja en http://localhost:8025 |
 

@@ -4,7 +4,11 @@
 #
 # ARRANQUE:
 #   cp .env.example .env      # editar credenciales
+#   ./scripts/gen-dev-cert.sh # certificado TLS de prueba (CA + server + p12)
 #   podman compose up -d
+#
+# HTTPS (certificado de prueba, LAN):  https://<IP-LAN>:8443
+#   Instala certs/dev-ca.crt en el dispositivo cliente para evitar warnings.
 #
 # CON RÉPLICA DE LECTURA (perfil opcional):
 #   podman compose --profile replica up -d
@@ -23,10 +27,10 @@
 #   - Restore = destructivo y manual (BACKUP.md §5).
 #
 # Arquitectura:
-#   browser ──► frontend:80 (nginx, host 8080)
-#                  │ /api/* reverse-proxy
+#   browser ──► frontend:443 (nginx TLS, host 8443)
+#                  │ /api/* reverse-proxy (HTTPS)
 #                  ▼
-#              backend:8080 ──► pgbouncer:6432 ──► postgres-primary:5432
+#              backend:8080 (HTTPS) ──► pgbouncer:6432 ──► postgres-primary:5432
 #                                                       │
 #                                                       └─► [profile replica]
 #                                                           postgres-replica:5433
@@ -57,13 +61,18 @@ services:
       backend:
         condition: service_healthy
     ports:
-      - "${FRONTEND_HOST_PORT:-8080}:80"
+      - "${FRONTEND_HOST_PORT:-8080}:80"          # HTTP → redirect a HTTPS
+      - "${FRONTEND_HTTPS_HOST_PORT:-8443}:443"   # HTTPS (SPA + /api)
+    volumes:
+      # Certificado de prueba generado por scripts/gen-dev-cert.sh. Se monta
+      # en runtime: la clave privada NO se hornea en la imagen ni va al repo.
+      - ./certs:/etc/nginx/certs:ro
     # El frontend NO se comunica con la BD ni con PgBouncer; solo necesita
     # al backend en la red interna.
     networks:
       - app-net
     healthcheck:
-      test: ["CMD", "wget", "-qO", "/dev/null", "http://localhost/"]
+      test: ["CMD", "wget", "--no-check-certificate", "-qO", "/dev/null", "https://localhost/healthz"]
       interval: 15s
       timeout: 3s
       retries: 5
@@ -89,7 +98,8 @@ services:
       postgres-primary:
         condition: service_healthy
       floci:
-        condition: service_healthy
+        # La imagen Floci no define healthcheck; el cliente S3 conecta bajo demanda.
+        condition: service_started
       rabbitmq:
         condition: service_healthy
       redis:
@@ -101,9 +111,20 @@ services:
       PG_DATABASE: ${PG_DATABASE:-ferreteria}
       PG_USER: ${PG_USER:-ferreteria_app}
       PG_PASSWORD: ${PG_PASSWORD:?Define PG_PASSWORD en .env}
+      # TLS backend→PgBouncer: el driver JDBC verifica el cert de PgBouncer
+      # (SAN DNS:pgbouncer) contra la CA local. La pata PgBouncer→PostgreSQL
+      # sigue dentro de la red aislada db-net.
+      PG_SSL_PARAMS: "${PG_SSL_PARAMS:-&sslmode=verify-full&sslrootcert=/app/certs/dev-ca.crt}"
       # Zona horaria y puerto
       ZONA: ${ZONA:-America/Mexico_City}
       SERVER_PORT: ${SERVER_PORT:-8080}
+      # TLS de prueba: Spring Boot sirve HTTPS en SERVER_PORT. El keystore
+      # PKCS12 lo genera scripts/gen-dev-cert.sh y se monta read-only abajo.
+      SERVER_SSL_ENABLED: "true"
+      SERVER_SSL_KEY_STORE: "file:/app/certs/backend.p12"
+      SERVER_SSL_KEY_STORE_PASSWORD: ${SSL_KEY_STORE_PASSWORD:-ferreteria-dev-tls}
+      SERVER_SSL_KEY_STORE_TYPE: PKCS12
+      SERVER_SSL_KEY_ALIAS: ferreteria
       # JWT
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env (≥32 bytes base64)}
       ACCESS_MINUTES: ${ACCESS_MINUTES:-15}
@@ -197,13 +218,15 @@ services:
       # Tunnig JVM para contenedor
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom -Duser.timezone=${ZONA:-America/Mexico_City}"
     ports:
-      - "${BACKEND_HOST_PORT:-8081}:8080"   # swagger / health directo (opcional)
+      - "${BACKEND_HOST_PORT:-8081}:8080"   # swagger / health directo (HTTPS)
+    volumes:
+      - ./certs:/app/certs:ro
     networks:
       - app-net
       - db-net
       - obs-net
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q '\"status\":\"UP\"'"]
+      test: ["CMD-SHELL", "wget --no-check-certificate -qO- https://localhost:8080/actuator/health | grep -q '\"status\":\"UP\"'"]
       interval: 15s
       timeout: 4s
       retries: 5
@@ -491,6 +514,9 @@ services:
       ADMIN_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?}
     ports:
       - "${PGBOUNCER_HOST_PORT:-6432}:6432"
+    volumes:
+      # Certificado de servidor para TLS backend→PgBouncer (gen-dev-cert.sh).
+      - ./certs:/etc/pgbouncer/certs:ro
     command:
       - |
         mkdir -p /etc/pgbouncer
@@ -511,6 +537,10 @@ services:
           echo 'reserve_pool_timeout = 3'
           echo 'server_reset_query = DISCARD ALL'
           echo 'ignore_startup_parameters = extra_float_digits,options'
+          # TLS backend→PgBouncer: el backend verifica este cert con dev-ca.crt.
+          echo 'client_tls_sslmode = require'
+          echo 'client_tls_cert_file = /etc/pgbouncer/certs/pgbouncer.crt'
+          echo 'client_tls_key_file = /etc/pgbouncer/certs/pgbouncer.key'
           echo 'admin_users = postgres'
         } > /etc/pgbouncer/pgbouncer.ini
         printf '"%s" "%s"\n"postgres" "%s"\n' \

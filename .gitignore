@@ -49,3 +49,7 @@ ferreteriaBackend/bin/
 ferreteriaBackend/build/
 ferreteriaFront/dist/
 ferreteriaFront/coverage/
+
+# Certificado TLS de prueba (claves privadas) — generar con:
+#   ferreteriaDB/deploy/scripts/gen-dev-cert.sh
+ferreteriaDB/deploy/certs/

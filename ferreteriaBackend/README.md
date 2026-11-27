@@ -19,6 +19,8 @@ Con el stack de BD de `../ferreteriaDB/deploy` levantado:
 
 ```bash
 export PG_HOST=localhost PG_PORT=6432 PG_USER=ferreteria_app PG_PASSWORD=<ver deploy/.env>
+# PgBouncer del compose exige TLS y verifica su cert con la CA local:
+export PG_SSL_PARAMS='&sslmode=verify-full&sslrootcert=../ferreteriaDB/deploy/certs/dev-ca.crt'
 ./gradlew bootRun
 # salud: http://localhost:8080/actuator/health
 ```

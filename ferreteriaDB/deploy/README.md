@@ -15,7 +15,12 @@ Tres formas de desplegar la misma base, de menor a mayor escala:
 ```bash
 cd deploy
 cp .env.example .env        # EDITAR credenciales antes de producción
+./scripts/gen-dev-cert.sh   # TLS de prueba (CA + certs front/back + PgBouncer)
 podman compose up -d        # o: podman-compose up -d
+
+# La app queda en HTTPS: https://localhost:8443 (http://localhost:8080 redirige).
+# Desde otro dispositivo usa https://<IP-LAN>:8443 e instala certs/dev-ca.crt.
+# El backend también conecta a PgBouncer con TLS (sslmode=verify-full).
 
 # Con réplica de lectura (streaming replication):
 podman compose --profile replica up -d
@@ -28,7 +33,9 @@ Qué hace automáticamente en el primer arranque:
 3. Levanta PgBouncer con pool transaccional (1000 clientes / ~60 conexiones reales).
 
 **La aplicación se conecta a:** `localhost:6432` · bd `ferreteria` · usuario `ferreteria_app`
-(el primario directo queda en `5432` solo para administración; la réplica en `5433`).
+con TLS (`sslmode=verify-full`, CA en `certs/dev-ca.crt`). El primario directo
+queda en `5432` solo para administración; la réplica en `5433`. La pata
+PgBouncer→PostgreSQL viaja dentro de la red aislada `db-net`.
 
 ```bash
 # Verificación rápida

@@ -31,7 +31,7 @@
 host              red app-net                          red db-net            red obs-net
 ┌──────────┐   ┌────────────┐   ┌──────────────┐   ┌────────────┐   ┌─────────────┐
 │ Browser  │──►│  frontend  │──►│   backend    │──►│  pgbouncer │──►│postgres-17  │
-│ :8080    │   │  nginx :80 │   │  spring :8080│   │ (pool) 6432│   │ (primario)  │
+│ :8443    │   │ nginx :443 │   │ spring :8080 │   │ (pool) 6432│   │ (primario)  │
 └────┬─────┘   └────┬───────┘   └──────┬───────┘   └────────────┘   └──┬──┬──────┘
      │ OTLP HTTP    │ OTLP gRPC        │               │metrics 9187     │
      │ 4318 (browser) 4317             ▼               ▼  ┌──────────────┘
@@ -55,7 +55,7 @@ host              red app-net                          red db-net            red
 | `floci` | `floci/floci:2.1.0` | Proveedor S3 predeterminado para fotos y PDFs; autenticación habilitada |
 | `minio` | `minio/minio` (legacy) | No arranca por defecto; requiere `--profile minio-legacy` |
 | `postgres-primary` | `postgres:17.11-alpine3.24` | Base de datos (escrituras) |
-| `pgbouncer` | `pgbouncer/pgbouncer:1.25.2` | Pool de conexiones (transaction mode) |
+| `pgbouncer` | `pgbouncer/pgbouncer:1.25.2` | Pool de conexiones (transaction mode) con TLS de cliente |
 | `otel-collector` | `otel/opentelemetry-collector-contrib:0.166.0` | Recepción OTLP → Prometheus + Tempo |
 | `tempo` | `grafana/tempo:2.10.10` | Backend de trazas (backend + browser) |
 | `postgres-exporter` | `prometheuscommunity/postgres-exporter:v0.21.1` | Métricas nativas de Postgres |
@@ -63,6 +63,8 @@ host              red app-net                          red db-net            red
 | `grafana` | `grafana/grafana:13.3.2` | Dashboards + trazas (provisionados) |
 
 Rutas de datos: `frontend → backend → pgbouncer → postgres`.
+TLS: browser→frontend (443) y backend→PgBouncer (`sslmode=verify-full`). La pata
+PgBouncer→PostgreSQL viaja dentro de la red aislada `db-net`.
 Observabilidad: `backend/browser → otel-collector → prometheus → grafana` (métricas) y `otel-collector → tempo → grafana` (trazas); `postgres-exporter → prometheus`.
 
 ---
@@ -109,7 +111,7 @@ POSTGRES_APP_PASSWORD=cambia_app_seguro       # rol ferreteria_app
 REPLICATION_PASSWORD=cambia_replica_seguro
 PG_PASSWORD=cambia_app_seguro                 # backend usa esta (misma que app)
 JWT_SECRET=<base64 ≥32 bytes>                 # firma de tokens
-CORS_ALLOWED_ORIGINS=http://localhost:8080,http://localhost:5173,http://localhost:4200
+CORS_ALLOWED_ORIGINS=https://localhost:8443,http://localhost:5173,http://localhost:4200
 GRAFANA_ADMIN_PASSWORD=cambia_grafana
 ```
 
@@ -195,8 +197,9 @@ Primer arranque (solo la primera vez):
 
 | Puerto host | Puerto ctr | Servicio | Uso |
 |---|---|---|---|
-| `8080` | 80 | frontend | **SPA** (interfaz web) |
-| `8081` | 8080 | backend | API directa + actuator |
+| `8443` | 443 | frontend | **SPA HTTPS** (interfaz web) |
+| `8080` | 80 | frontend | redirige a HTTPS (`:8443`) |
+| `8081` | 8080 | backend | API directa + actuator (HTTPS) |
 | `5432` | 5432 | postgres-primary | BD directa (solo admin) |
 | `6432` | 6432 | pgbouncer | Conexión BD vía pool (la app) |
 | `4317` | 4317 | otel-collector | OTLP **gRPC** (backend → telemetría) |
@@ -210,8 +213,8 @@ Primer arranque (solo la primera vez):
 URLs útiles:
 
 ```text
-App web        http://localhost:8080
-Backend salud  http://localhost:8081/actuator/health
+App web        https://localhost:8443
+Backend salud  https://localhost:8081/actuator/health
 Prometheus     http://localhost:9090
 Grafana        http://localhost:3000     (admin / cambia_grafana)
 Tempo          http://localhost:3200     (buscar trazas: /api/search)
@@ -267,15 +270,15 @@ PG_USER=ferreteria_app · PG_PASSWORD=cambia_app_seguro
 podman compose ps
 
 # 2) Backend sano
-curl -s http://localhost:8081/actuator/health
+curl -ks https://localhost:8081/actuator/health
 #   → {"status":"UP","groups":["liveness","readiness"]}
 
 # 3) Frontend responde
-curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/
+curl -ks -o /dev/null -w '%{http_code}\n' https://localhost:8443/
 #   → 200
 
 # 4) Métricas de la app (Micrometer + OTel) expuestas
-curl -s http://localhost:8081/actuator/prometheus | head
+curl -ks https://localhost:8081/actuator/prometheus | head
 #   → series jvm_*, http_server_requests_*, etc.
 
 # 5) Prometheus ve todos los targets

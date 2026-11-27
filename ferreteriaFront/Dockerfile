@@ -77,9 +77,11 @@ COPY --from=build /app/dist /usr/share/nginx/html
 
 # Nginx ya corre como usuario nginx (no root). No necesitamos crear user.
 
-EXPOSE 80
+# 80 = redirect a HTTPS; 443 = SPA + /api. Los certificados se montan en
+# runtime en /etc/nginx/certs (no se hornean en la imagen).
+EXPOSE 80 443
 
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s --retries=5 \
-  CMD wget -qO /dev/null http://localhost/ || exit 1
+  CMD wget --no-check-certificate -qO /dev/null https://localhost/healthz || exit 1
 
 CMD ["nginx", "-g", "daemon off;"]

@@ -13,7 +13,9 @@ spring:
   datasource:
     # prepareThreshold=0: sin prepared statements server-side (default 5) porque
     # PgBouncer usa pool_mode=transaction y las sentencias S_n rompen el pooling.
-    url: jdbc:postgresql://${PG_HOST:localhost}:${PG_PORT:6432}/${PG_DATABASE:ferreteria}?prepareThreshold=0
+    # PG_SSL_PARAMS lo inyecta compose para TLS backend→PgBouncer; queda vacío
+    # en bootRun local contra un PostgreSQL sin TLS.
+    url: jdbc:postgresql://${PG_HOST:localhost}:${PG_PORT:6432}/${PG_DATABASE:ferreteria}?prepareThreshold=0${PG_SSL_PARAMS:}
     username: ${PG_USER:ferreteria_app}
     password: ${PG_PASSWORD:cambia_app_seguro}
     # Pool sizing: Hikari 10 <= PgBouncer default_pool_size 50 <= PG max_connections 300 / HPA maxReplicas 3

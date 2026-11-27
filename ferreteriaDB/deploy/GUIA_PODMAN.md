@@ -174,6 +174,9 @@ cd ferreteriaDB/deploy
 # 1) Crear configuración de credenciales/recursos
 cp .env.example .env && nano .env
 
+# 1.5) Certificado TLS de prueba (HTTPS en frontend y backend)
+./scripts/gen-dev-cert.sh
+
 # 2) Levantar primario + pool
 podman-compose up -d
 #    equivalente:  podman compose up -d

@@ -75,9 +75,11 @@ USER app
 
 EXPOSE 8080
 
-# Healthcheck robusto: actuator expone /actuator/health con disco/db
+# Healthcheck robusto: actuator expone /actuator/health con disco/db.
+# En docker compose TLS está activo (SERVER_SSL_ENABLED=true) → https.
+# El fallback http mantiene usable la imagen sin TLS (tests/uso directo).
 HEALTHCHECK --interval=15s --timeout=4s --start-period=45s --retries=5 \
-  CMD wget -qO- http://localhost:8080/actuator/health | grep -q '"status":"UP"' || exit 1
+  CMD wget --no-check-certificate -qO- https://localhost:8080/actuator/health 2>/dev/null | grep -q '"status":"UP"' || wget -qO- http://localhost:8080/actuator/health 2>/dev/null | grep -q '"status":"UP"'
 
 # El profile "docker" va como -D, NO como ENV. -D pisa cualquier env var.
 # OTel Java agent como -javaagent; configurable via env vars OTEL_*.
