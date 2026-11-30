@@ -59,7 +59,7 @@ RUN test -f dist/index.html || (echo "ERROR: dist/index.html no se generó" && e
 # ----------------------------------------------------------------------------
 # Stage 2: runtime (nginx)
 # ----------------------------------------------------------------------------
-FROM nginx:1.30.7-alpine3.24@sha256:caf4e1e032a20f9c3c5e28fc7f25ffd768ad8677b4975c54193075997b3a97e3 AS runtime
+FROM nginx:1.31-alpine3.24@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae AS runtime
 
 # wget para el healthcheck, tzdata para logs en hora local
 RUN apk add --no-cache wget tzdata && \
