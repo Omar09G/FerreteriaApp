@@ -47,7 +47,7 @@ class FlywayCountsIT {
     TestRestTemplate rest;
 
     @Test
-    @DisplayName("Flyway migra PG vacio: 72 tablas (71+refresh_tokens), 24 vistas, 7 funcs ERRCODE P0")
+    @DisplayName("Flyway migra PG vacio: 80 tablas, 24 vistas, 7 funcs ERRCODE P0")
     void migrations_produceFullSchema() {
         Integer tables = jdbc.queryForObject("""
                 SELECT count(*) FROM pg_tables
@@ -64,7 +64,7 @@ class FlywayCountsIT {
                   AND position('USING ERRCODE' in pg_get_functiondef(p.oid)) > 0
                 """, Integer.class);
 
-        assertThat(tables).isEqualTo(72);   // 71 del diseño + refresh_tokens (backend)
+        assertThat(tables).isEqualTo(80);   // 78 canónicas + ticket_config + refresh_tokens
         assertThat(views).isEqualTo(24);
         assertThat(errcodedFuncs).isEqualTo(7);
 

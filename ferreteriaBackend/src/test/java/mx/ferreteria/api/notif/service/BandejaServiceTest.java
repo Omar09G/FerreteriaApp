@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -133,5 +135,30 @@ class BandejaServiceTest {
 
         assertThat(page.getTotalElements()).isEqualTo(1);
         assertThat(page.getContent().get(0).tipo()).isEqualTo("VENTA_TICKET");
+    }
+
+    @Test
+    @DisplayName("purgarAntiguas: elimina en lotes limitados hasta vaciar el rezago")
+    void purgarAntiguas_procesaVariosLotes() {
+        when(repo.purgarAnterioresA(any(Instant.class), eq(BandejaService.LIMITE_LOTE_PURGA)))
+                .thenReturn(1_000, 1_000, 12, 0);
+
+        int borradas = service.purgarAntiguas();
+
+        assertThat(borradas).isEqualTo(2_012);
+        verify(repo, times(4)).purgarAnterioresA(any(Instant.class), eq(1_000));
+    }
+
+    @Test
+    @DisplayName("purgarAntiguas: limita el trabajo por ejecución")
+    void purgarAntiguas_respetaMaximoDeLotes() {
+        when(repo.purgarAnterioresA(any(Instant.class), eq(BandejaService.LIMITE_LOTE_PURGA)))
+                .thenReturn(1_000);
+
+        int borradas = service.purgarAntiguas();
+
+        assertThat(borradas).isEqualTo(100_000);
+        verify(repo, times(BandejaService.MAX_LOTES_POR_PURGA))
+                .purgarAnterioresA(any(Instant.class), eq(1_000));
     }
 }

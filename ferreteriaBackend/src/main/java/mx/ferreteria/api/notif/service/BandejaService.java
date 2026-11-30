@@ -11,7 +11,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
@@ -38,6 +37,8 @@ public class BandejaService {
 
     /** Días de retención del historial (purga diaria del scheduler). */
     static final long RETENCION_DIAS = 90;
+    static final int LIMITE_LOTE_PURGA = 1_000;
+    static final int MAX_LOTES_POR_PURGA = 100;
 
     private final NotificacionBandejaRepository repo;
     private final InformeDestinatarioRepository destinatarioRepo;
@@ -124,14 +125,26 @@ public class BandejaService {
         return repo.eliminarLeidas(usuarioId);
     }
 
-    /** Purga nocturna del historial (retención 90 días). */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    /** Purga historial en transacciones acotadas (retención 90 días). */
     public int purgarAntiguas() {
-        int borradas = repo.purgarAnterioresA(Instant.now().minus(RETENCION_DIAS, ChronoUnit.DAYS));
-        if (borradas > 0) {
-            log.info("bandeja purgada filas={}", borradas);
+        Instant corte = Instant.now().minus(RETENCION_DIAS, ChronoUnit.DAYS);
+        int total = 0;
+        int borradas;
+        int lotes = 0;
+        do {
+            borradas = repo.purgarAnterioresA(corte, LIMITE_LOTE_PURGA);
+            total += borradas;
+            lotes++;
+        } while (borradas == LIMITE_LOTE_PURGA && lotes < MAX_LOTES_POR_PURGA);
+
+        if (total > 0) {
+            log.info("bandeja purgada filas={} lotes={} lote={}", total, lotes, LIMITE_LOTE_PURGA);
         }
-        return borradas;
+        if (borradas == LIMITE_LOTE_PURGA && lotes == MAX_LOTES_POR_PURGA) {
+            log.warn("bandeja purga alcanzó el tope de {} lotes; continuará al siguiente ciclo",
+                    MAX_LOTES_POR_PURGA);
+        }
+        return total;
     }
 
     private RealtimeEvento aEvento(NotificacionBandeja b) {
