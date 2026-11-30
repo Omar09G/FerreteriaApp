@@ -59,8 +59,7 @@ public interface ReporteRepository extends JpaRepository<Venta, Long> {
     default List<ReportDtos.TopProductoResponse> findTopProductos(LocalDate inicio, LocalDate fin) {
         return findTopProductosRaw(inicio, fin).stream()
                 .map(tuple -> new ReportDtos.TopProductoResponse(
-                        // Convierte el java.sql.Date nativo a LocalDate de Java 8+
-                        tuple.get("mes", java.sql.Date.class).toLocalDate(),
+                        tuple.get("mes", LocalDate.class),
                         // p.producto_id (Ajustar si tu ID no es Long/Integer en tu BD)
                         ((Number) tuple.get("productoId")).longValue(),
                         tuple.get("codigo", String.class),
@@ -105,8 +104,7 @@ public interface ReporteRepository extends JpaRepository<Venta, Long> {
     default List<ReportDtos.MejorClienteResponse> findMejoresClientes(LocalDate inicio, LocalDate fin) {
         return findMejoresClientesRaw(inicio, fin).stream()
                 .map(tuple -> new ReportDtos.MejorClienteResponse(
-                        // Extrae java.sql.Date y convierte a LocalDate
-                        tuple.get("mes", java.sql.Date.class).toLocalDate(),
+                        tuple.get("mes", LocalDate.class),
                         // cl.cliente_id (Casteo numérico seguro)
                         ((Number) tuple.get("clienteId")).longValue(),
                         tuple.get("cliente", String.class),
@@ -146,8 +144,7 @@ public interface ReporteRepository extends JpaRepository<Venta, Long> {
     default List<ReportDtos.VentaTotalResponse> findVentasTotales(LocalDate inicio, LocalDate fin) {
         return findVentasTotalesRaw(inicio, fin).stream()
                 .map(tuple -> new ReportDtos.VentaTotalResponse(
-                        // Dependiendo de tu BD, la fecha puede requerir java.sql.Date o java.time.LocalDate
-                        tuple.get("fecha", java.sql.Date.class).toLocalDate(),
+                        tuple.get("fecha", LocalDate.class),
                         // Forzamos el casteo numérico seguro por si la BD devuelve BigInteger/Integer
                         ((Number) tuple.get("numVentas")).longValue(),
                         tuple.get("subtotal", BigDecimal.class),
@@ -195,8 +192,7 @@ public interface ReporteRepository extends JpaRepository<Venta, Long> {
     default List<ReportDtos.MejorVendedorResponse> findMejoresVendedores(LocalDate inicio, LocalDate fin) {
         return findMejoresVendedoresRaw(inicio, fin).stream()
                 .map(tuple -> new ReportDtos.MejorVendedorResponse(
-                        // Extrae java.sql.Date nativo y convierte a LocalDate
-                        tuple.get("mes", java.sql.Date.class).toLocalDate(),
+                        tuple.get("mes", LocalDate.class),
                         // u.usuario_id (Casteo seguro)
                         (int) ((Number) tuple.get("usuarioId")).longValue(),
                         tuple.get("vendedor", String.class),
@@ -393,8 +389,7 @@ public interface ReporteRepository extends JpaRepository<Venta, Long> {
     default List<ReportDtos.CierreDiarioResponse> findCierreDiario(LocalDate inicio, LocalDate fin) {
         return findCierreDiarioRaw(inicio, fin).stream()
                 .map(tuple -> new ReportDtos.CierreDiarioResponse(
-                        // Extrae java.sql.Date nativo y convierte a LocalDate
-                        tuple.get("fecha", java.sql.Date.class).toLocalDate(),
+                        tuple.get("fecha", LocalDate.class),
                         // Campos de conteo enteros (ajusta a .intValue() si usas Integer/int)
                         ((Number) tuple.get("numCortes")).longValue(),
                         ((Number) tuple.get("tickets")).longValue(),
@@ -439,8 +434,7 @@ public interface ReporteRepository extends JpaRepository<Venta, Long> {
         return findProductosSinMovimientoRaw().stream()
                 .map(tuple -> {
                     // Control de nulos seguro para productos que nunca se han vendido
-                    java.sql.Date sqlDate = tuple.get("ultimaVenta", java.sql.Date.class);
-                    java.time.LocalDate ultimaVentaLocalDate = (sqlDate != null) ? sqlDate.toLocalDate() : null;
+                    LocalDate ultimaVenta = tuple.get("ultimaVenta", LocalDate.class);
 
                     return new ReportDtos.ProductosSinMovimientoResponse(
                             // productoId (Casteo seguro)
@@ -454,7 +448,7 @@ public interface ReporteRepository extends JpaRepository<Venta, Long> {
                             tuple.get("costoActual", java.math.BigDecimal.class),
                             tuple.get("dineroDetenidoEnEstante", java.math.BigDecimal.class),
                             // Fecha con soporte de nulos
-                            ultimaVentaLocalDate,
+                            ultimaVenta,
                             // diasSinVender
                             ((Number) tuple.get("diasSinVender")).longValue(),
                             // prioridadPromocion (Ajusta el tipo si usas un Enum o número)
@@ -494,8 +488,7 @@ public interface ReporteRepository extends JpaRepository<Venta, Long> {
     default List<ReportDtos.MejoresCategoriasResponse> findMejoresCategorias(LocalDate inicio, LocalDate fin) {
         return findMejoresCategoriasRaw(inicio, fin).stream()
                 .map(tuple -> new ReportDtos.MejoresCategoriasResponse(
-                        // Extrae java.sql.Date nativo y convierte a LocalDate
-                        tuple.get("mes", java.sql.Date.class).toLocalDate(),
+                        tuple.get("mes", LocalDate.class),
                         // c.categoria_id (Casteo numérico seguro)
                         ((Number) tuple.get("categoriaId")).longValue(),
                         tuple.get("categoria", String.class),
