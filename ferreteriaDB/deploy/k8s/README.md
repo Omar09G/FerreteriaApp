@@ -32,6 +32,12 @@ usa el adaptador S3-compatible (`STORAGE_PROVEEDOR=minio`), pero no despliega
 Floci ni MinIO: `MINIO_ENDPOINT`, `MINIO_PUBLIC_URL`, `MINIO_ACCESS_KEY` y
 `MINIO_SECRET_KEY` deben apuntar a un servicio de almacenamiento mantenido.
 
+El backend define `GEOIP_DB_PATH=/opt/geoip/GeoLite2-City.mmdb`. Para habilitar
+la ubicación aproximada de los inicios de sesión, monta allí una copia de
+`GeoLite2-City.mmdb` obtenida de MaxMind; el manifiesto no incluye ni descarga
+esa base. Si el archivo no está montado, GeoIP queda deshabilitado y el backend
+continúa funcionando normalmente.
+
 ## Escalamiento
 
 | Tipo | Dónde | Cómo |

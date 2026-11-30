@@ -9,7 +9,7 @@ spring:
       # Auth es 100% JWT contra seg.usuarios. Sin esta exclusión el auto-config de
       # Spring Security registra un usuario in-memory y loguea
       # "Using generated security password: ..." (warn de arranque).
-      - org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
+      - org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   datasource:
     # prepareThreshold=0: sin prepared statements server-side (default 5) porque
     # PgBouncer usa pool_mode=transaction y las sentencias S_n rompen el pooling.

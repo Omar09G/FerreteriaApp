@@ -89,6 +89,9 @@ spec:
                 secretKeyRef: { name: ferreteria-backend-secret, key: JWT_SECRET }
             - name: SERVER_PORT
               value: "8080"
+            # GeoIP opcional: montar GeoLite2-City.mmdb en esta ruta para activarlo.
+            - name: GEOIP_DB_PATH
+              value: /opt/geoip/GeoLite2-City.mmdb
             # K8s no despliega Floci: el adaptador MinIO se configura contra
             # un endpoint S3-compatible mantenido por el operador.
             - name: STORAGE_PROVEEDOR
