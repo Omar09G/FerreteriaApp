@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  apiAbonarCuentaPagar,
-  apiCompras,
+	apiAbonarCuentaPagar,
+	apiAnalisisCompras,
+	apiCompras,
   apiCrearCompra,
   apiCuentasPagar,
   apiEnviarCuentasPagarInforme,
@@ -11,7 +12,7 @@ import {
   apiFacturasVencidas,
 } from "@/lib/api/compras";
 import { ApiError } from "@/lib/api/errors";
-import type { Compra, PageEnvelope } from "@/lib/api/types";
+import type { Compra, CompraAnalisis, PageEnvelope } from "@/lib/api/types";
 
 vi.mock("@/lib/api/client", () => ({
   default: {
@@ -89,6 +90,31 @@ describe("apiCompras", () => {
     mock.get.mockRejectedValueOnce(err);
     await expect(apiCompras({ page: 0, size: 10 })).rejects.toBe(err);
   });
+});
+
+describe("apiAnalisisCompras", () => {
+	it("consulta el análisis con el rango enviado y devuelve el resumen", async () => {
+		const analisis: CompraAnalisis = {
+			fechaInicio: "2026-11-01",
+			fechaFin: "2026-11-30",
+			numCompras: 2,
+			numProveedores: 1,
+			totalComprado: 200,
+			totalDevuelto: 20,
+			netoComprado: 180,
+			ticketPromedio: 100,
+			comprasPorDia: [],
+			principalesProveedores: [],
+		};
+		mock.get.mockResolvedValueOnce({ data: { success: true, data: analisis } });
+
+		await expect(
+			apiAnalisisCompras("2026-11-01", "2026-11-30"),
+		).resolves.toEqual(analisis);
+		expect(mock.get).toHaveBeenCalledWith("/compras/analisis", {
+			params: { fechaInicio: "2026-11-01", fechaFin: "2026-11-30" },
+		});
+	});
 });
 
 describe("apiCrearCompra", () => {

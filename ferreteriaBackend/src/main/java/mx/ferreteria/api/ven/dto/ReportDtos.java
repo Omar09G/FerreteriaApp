@@ -46,6 +46,7 @@ public final class ReportDtos {
                         BigDecimal ticketPromedioEnRango,
                         BigDecimal saldoPorCobrar, BigDecimal cobranzaVencida,
                         BigDecimal valorInventario, Long productosAgotados,
+                        Long productosBajoStock,
                         Long promocionesActivas, Long cajasAbiertas,
                         Long devolucionesEnRango, BigDecimal totalDevueltoEnRango) {
         }
@@ -77,14 +78,15 @@ public final class ReportDtos {
 
         public record ProductosSinMovimientoResponse(
                         Long productoId, String codigo, String producto,
-                        String categoria, Long stock, BigDecimal costoActual, BigDecimal dineroDetenidoEnEstante,
+                        String categoria, BigDecimal stock, BigDecimal costoActual,
+                        BigDecimal dineroDetenidoEnEstante,
                         LocalDate ultimaVenta, Long diasSinVender,
                         String prioridadPromocion, String imagenUrl) {
         }
 
         public record MejoresCategoriasResponse(
                         LocalDate mes, Long categoriaId, String categoria,
-                        Long unidadesVendidas, BigDecimal ingreso, BigDecimal utilidad,
+                        BigDecimal unidadesVendidas, BigDecimal ingreso, BigDecimal utilidad,
                         Long rankingMes, Long rankingHistorico) {
         }
 }

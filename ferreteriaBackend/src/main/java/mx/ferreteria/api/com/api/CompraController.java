@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import mx.ferreteria.api.com.dto.ComDtos;
 import mx.ferreteria.api.com.service.CompraService;
 import mx.ferreteria.api.common.web.PageQuery;
+import mx.ferreteria.api.common.web.RangoFechas;
 
 @RestController
 @RequestMapping("/api/v1/compras")
@@ -35,6 +36,15 @@ public class CompraController {
             @RequestParam(name = "sort", required = false) String sort) {
         return service.list(almacenId, proveedorId, desde, hasta,
                 PageQuery.of(page, size, sort).toPageable());
+    }
+
+    @GetMapping("/analisis")
+    @PreAuthorize("hasAnyRole('ADMINISTRADOR','GERENTE','VENDEDOR','ENCARGADO_CAJA','ALMACENISTA','AUDITOR')")
+    public ComDtos.CompraAnalisisResponse analisis(
+            @RequestParam(name = "fechaInicio", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaInicio,
+            @RequestParam(name = "fechaFin", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fechaFin) {
+        var rango = RangoFechas.of(fechaInicio, fechaFin);
+        return service.analisis(rango.inicio(), rango.fin());
     }
 
     @GetMapping("/{id}")

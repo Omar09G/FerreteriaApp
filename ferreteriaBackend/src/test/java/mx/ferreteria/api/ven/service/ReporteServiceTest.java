@@ -134,7 +134,7 @@ class ReporteServiceTest {
         ResumenDashboardResponse r = new ResumenDashboardResponse(
                 new BigDecimal("15000.00"), 25L, new BigDecimal("800.00"),
                 new BigDecimal("40000.00"), new BigDecimal("5000.00"),
-                new BigDecimal("1800000.00"), 3L, 2L, 1L, 2L,
+                new BigDecimal("1800000.00"), 3L, 4L, 2L, 1L, 2L,
                 new BigDecimal("150.00"));
         doReturn(r).when(reportRepo).findResumenDashboard(INICIO, FIN);
 
@@ -142,6 +142,7 @@ class ReporteServiceTest {
 
         assertThat(result.ventasEnRango()).isEqualByComparingTo("15000.00");
         assertThat(result.ticketsEnRango()).isEqualTo(25L);
+        assertThat(result.productosBajoStock()).isEqualTo(4L);
     }
 
     @Test
@@ -149,11 +150,11 @@ class ReporteServiceTest {
     void narrativa() {
         var hoy = new ResumenDashboardResponse(
                 new BigDecimal("12300.00"), 23L, new BigDecimal("534.78"),
-                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0L, 0L, 0L, 0L,
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0L, 0L, 0L, 0L, 0L,
                 BigDecimal.ZERO);
         var ayer = new ResumenDashboardResponse(
                 new BigDecimal("10000.00"), 20L, new BigDecimal("500.00"),
-                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0L, 0L, 0L, 0L,
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0L, 0L, 0L, 0L, 0L,
                 BigDecimal.ZERO);
         var estrella = new TopProductoResponse(
                 LocalDate.of(2026, 10, 5), 1L, "CEM-01", "Cemento Tolteca",
@@ -181,7 +182,7 @@ class ReporteServiceTest {
     void narrativa_bordes() {
         var cero = new ResumenDashboardResponse(
                 BigDecimal.ZERO, 0L, BigDecimal.ZERO,
-                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0L, 0L, 0L, 0L,
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, 0L, 0L, 0L, 0L, 0L,
                 BigDecimal.ZERO);
         doReturn(cero).when(reportRepo).findResumenDashboard(
                 LocalDate.of(2026, 10, 5), LocalDate.of(2026, 10, 5));

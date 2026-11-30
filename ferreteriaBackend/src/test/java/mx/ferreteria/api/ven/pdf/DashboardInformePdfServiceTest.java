@@ -21,7 +21,7 @@ class DashboardInformePdfServiceTest {
         var resumen = new ReportDtos.ResumenDashboardResponse(
                 new BigDecimal("15000.00"), 25L, new BigDecimal("600.00"),
                 new BigDecimal("40000.00"), new BigDecimal("5000.00"),
-                new BigDecimal("1800000.00"), 3L, 2L, 1L, 2L,
+                new BigDecimal("1800000.00"), 3L, 4L, 2L, 1L, 2L,
                 new BigDecimal("150.00"));
         var cierre = new ReportDtos.CierreDiarioResponse(
                 LocalDate.of(2026, 10, 2), 2L, 40L,
@@ -44,7 +44,7 @@ class DashboardInformePdfServiceTest {
         var resumen = new ReportDtos.ResumenDashboardResponse(
                 BigDecimal.ZERO, 0L, BigDecimal.ZERO,
                 BigDecimal.ZERO, BigDecimal.ZERO,
-                BigDecimal.ZERO, 0L, 0L, 0L, 0L, BigDecimal.ZERO);
+                BigDecimal.ZERO, 0L, 0L, 0L, 0L, 0L, BigDecimal.ZERO);
 
         byte[] bytes = pdf.generarInformePdf(resumen, List.of(),
                 LocalDate.of(2026, 10, 2), LocalDate.of(2026, 10, 2));

@@ -25,6 +25,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import mx.ferreteria.api.com.dto.ComDtos.CompraDetalleResponse;
+import mx.ferreteria.api.com.dto.ComDtos.CompraAnalisisResponse;
 import mx.ferreteria.api.com.dto.ComDtos.CompraResponse;
 import mx.ferreteria.api.com.service.CompraService;
 import mx.ferreteria.api.common.error.DbErrorTranslator;
@@ -78,6 +79,26 @@ class CompraControllerTest {
                                 .andExpect(jsonPath("$.data[0].folio").value("COMPRA-0001"))
                                 .andExpect(jsonPath("$.data[0].proveedor").value("Ferritas SA"))
                                 .andExpect(jsonPath("$.meta.totalElements").value(1));
+        }
+
+        @Test
+        @DisplayName("GET /api/v1/compras/analisis valida fechas y devuelve resumen")
+        void analisis_returnsResumen() throws Exception {
+                var inicio = java.time.LocalDate.of(2026, 11, 1);
+                var fin = java.time.LocalDate.of(2026, 11, 30);
+                when(service.analisis(inicio, fin)).thenReturn(new CompraAnalisisResponse(
+                                inicio, fin, 2L, 1L,
+                                new BigDecimal("200.00"), new BigDecimal("20.00"),
+                                new BigDecimal("180.00"), new BigDecimal("100.00"),
+                                List.of(), List.of()));
+
+                mvc.perform(get("/api/v1/compras/analisis")
+                                .queryParam("fechaInicio", "2026-11-01")
+                                .queryParam("fechaFin", "2026-11-30"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.data.numCompras").value(2))
+                                .andExpect(jsonPath("$.data.netoComprado").value(180.0))
+                                .andExpect(jsonPath("$.data.comprasPorDia.length()").value(0));
         }
 
         @Test

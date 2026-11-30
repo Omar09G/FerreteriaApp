@@ -251,6 +251,20 @@ public class CompraService {
                 return reportRepo.vwUltimasFacturasProveedor(proveedorId);
         }
 
+        @Transactional(readOnly = true)
+        public ComDtos.CompraAnalisisResponse analisis(LocalDate inicio, LocalDate fin) {
+                ComDtos.CompraAnalisisTotalesResponse totales = reportRepo
+                                .findAnalisisComprasTotales(inicio, fin);
+                return new ComDtos.CompraAnalisisResponse(
+                                inicio, fin,
+                                totales.numCompras(), totales.numProveedores(),
+                                totales.totalComprado(), totales.totalDevuelto(),
+                                totales.totalComprado().subtract(totales.totalDevuelto()),
+                                totales.ticketPromedio(),
+                                reportRepo.findAnalisisComprasPorDia(inicio, fin),
+                                reportRepo.findAnalisisComprasProveedores(inicio, fin));
+        }
+
         // ─── Abonos a cuentas por pagar (POST) ─────────────────────────────
         // Java orquesta el abono: valida cuenta y monto, resuelve turno/caja y
         // deja que la BD haga el cierre (trigger fn_pago_proveedor_post pasa la

@@ -83,18 +83,35 @@ public interface ReporteRepository extends JpaRepository<Venta, Long> {
      */
 
     @Query(value = """
-            SELECT CAST(:inicio AS date) AS mes, cl.cliente_id AS clienteId,
-                   cl.razon_social AS cliente,
-                   COUNT(DISTINCT v.venta_id)                       AS numCompras,
-                   SUM(v.total)::numeric(14,2)                      AS totalComprado,
-                   ROUND(AVG(v.total), 2)                           AS ticketPromedio,
-                   RANK() OVER (ORDER BY SUM(v.total) DESC)         AS rankingMes,
-                   RANK() OVER (ORDER BY SUM(v.total) DESC)         AS rankingHistorico
-            FROM ven.ventas v
-            JOIN ven.clientes cl ON cl.cliente_id = v.cliente_id
-            WHERE v.estado = 'COMPLETADA' AND v.fecha_local BETWEEN :inicio AND :fin
-            GROUP BY cl.cliente_id, cl.razon_social
-            ORDER BY totalComprado DESC
+            WITH periodo AS (
+                SELECT cl.cliente_id, cl.razon_social,
+                       COUNT(DISTINCT v.venta_id) AS num_compras,
+                       SUM(v.total)::numeric(14,2) AS total_comprado,
+                       ROUND(AVG(v.total), 2) AS ticket_promedio,
+                       RANK() OVER (ORDER BY SUM(v.total) DESC) AS ranking_periodo
+                FROM ven.ventas v
+                JOIN ven.clientes cl ON cl.cliente_id = v.cliente_id
+                WHERE v.estado = 'COMPLETADA' AND v.fecha_local BETWEEN :inicio AND :fin
+                GROUP BY cl.cliente_id, cl.razon_social
+            ), historico AS (
+                SELECT cl.cliente_id,
+                       RANK() OVER (ORDER BY SUM(v.total) DESC) AS ranking_historico
+                FROM ven.ventas v
+                JOIN ven.clientes cl ON cl.cliente_id = v.cliente_id
+                WHERE v.estado = 'COMPLETADA'
+                GROUP BY cl.cliente_id
+            )
+            SELECT CAST(:inicio AS date) AS mes,
+                   p.cliente_id AS "clienteId",
+                   p.razon_social AS cliente,
+                   p.num_compras AS "numCompras",
+                   p.total_comprado AS "totalComprado",
+                   p.ticket_promedio AS "ticketPromedio",
+                   p.ranking_periodo AS "rankingMes",
+                   h.ranking_historico AS "rankingHistorico"
+            FROM periodo p
+            JOIN historico h ON h.cliente_id = p.cliente_id
+            ORDER BY p.total_comprado DESC
             LIMIT 20
             """, nativeQuery = true)
     List<Tuple> findMejoresClientesRaw(
@@ -166,23 +183,40 @@ public interface ReporteRepository extends JpaRepository<Venta, Long> {
             WITH costo_venta AS (
                 SELECT d.venta_id, SUM(d.cantidad * d.costo_unitario) AS costo
                 FROM ven.venta_detalles d GROUP BY d.venta_id
+            ), periodo AS (
+                SELECT u.usuario_id,
+                       (e.nombre || ' ' || e.apellido_p)::varchar(161) AS vendedor,
+                       COUNT(*) AS num_ventas,
+                       SUM(v.total)::numeric(14,2) AS total_vendido,
+                       ROUND(AVG(v.total), 2) AS ticket_promedio,
+                       (SUM(v.subtotal) - COALESCE(SUM(c.costo), 0))::numeric(14,2) AS utilidad_generada,
+                       RANK() OVER (ORDER BY SUM(v.total) DESC) AS ranking_periodo
+                FROM ven.ventas v
+                JOIN seg.usuarios u ON u.usuario_id = v.usuario_id
+                LEFT JOIN rh.empleados e ON e.empleado_id = u.empleado_id
+                LEFT JOIN costo_venta c ON c.venta_id = v.venta_id
+                WHERE v.estado = 'COMPLETADA' AND v.fecha_local BETWEEN :inicio AND :fin
+                GROUP BY u.usuario_id, (e.nombre || ' ' || e.apellido_p)
+            ), historico AS (
+                SELECT u.usuario_id,
+                       RANK() OVER (ORDER BY SUM(v.total) DESC) AS ranking_historico
+                FROM ven.ventas v
+                JOIN seg.usuarios u ON u.usuario_id = v.usuario_id
+                WHERE v.estado = 'COMPLETADA'
+                GROUP BY u.usuario_id
             )
-            SELECT CAST(:inicio AS date) AS mes, u.usuario_id AS usuarioId,
-                   (e.nombre || ' ' || e.apellido_p)::varchar(161) AS vendedor,
-                   COUNT(*)                                        AS numVentas,
-                   SUM(v.total)::numeric(14,2)                     AS totalVendido,
-                   ROUND(AVG(v.total), 2)                          AS ticketPromedio,
-                   (SUM(v.subtotal) - COALESCE(SUM(c.costo), 0))::numeric(14,2)
-                                                                          AS utilidadGenerada,
-                   RANK() OVER (ORDER BY SUM(v.total) DESC)        AS rankingMes,
-                   RANK() OVER (ORDER BY SUM(v.total) DESC)        AS rankingHistorico
-            FROM ven.ventas v
-            JOIN seg.usuarios u ON u.usuario_id = v.usuario_id
-            LEFT JOIN rh.empleados e ON e.empleado_id = u.empleado_id
-            LEFT JOIN costo_venta c ON c.venta_id = v.venta_id
-            WHERE v.estado = 'COMPLETADA' AND v.fecha_local BETWEEN :inicio AND :fin
-            GROUP BY u.usuario_id, (e.nombre || ' ' || e.apellido_p)
-            ORDER BY totalVendido DESC
+            SELECT CAST(:inicio AS date) AS mes,
+                   p.usuario_id AS "usuarioId",
+                   p.vendedor,
+                   p.num_ventas AS "numVentas",
+                   p.total_vendido AS "totalVendido",
+                   p.ticket_promedio AS "ticketPromedio",
+                   p.utilidad_generada AS "utilidadGenerada",
+                   p.ranking_periodo AS "rankingMes",
+                   h.ranking_historico AS "rankingHistorico"
+            FROM periodo p
+            JOIN historico h ON h.usuario_id = p.usuario_id
+            ORDER BY p.total_vendido DESC
             LIMIT 20
             """, nativeQuery = true)
     List<Tuple> findMejoresVendedoresRaw(
@@ -295,6 +329,13 @@ public interface ReporteRepository extends JpaRepository<Venta, Long> {
      * el metodo default para evitar ConverterNotFoundException.
      */
     @Query(value = """
+            WITH stock_por_producto AS (
+                SELECT i.producto_id, SUM(i.stock) AS stock_total
+                FROM inv.inventario i
+                JOIN inv.productos p ON p.producto_id = i.producto_id
+                WHERE p.tipo = 'PRODUCTO' AND p.activo
+                GROUP BY i.producto_id
+            )
             SELECT
                    (SELECT COALESCE(SUM(total), 0) FROM ven.ventas
                     WHERE fecha_local BETWEEN :inicio AND :fin AND estado = 'COMPLETADA')
@@ -312,11 +353,17 @@ public interface ReporteRepository extends JpaRepository<Venta, Long> {
                    (SELECT COALESCE(SUM(monto_total - monto_pagado), 0) FROM ven.cuentas_cobrar
                     WHERE estado IN ('VIGENTE', 'PARCIAL')
                       AND fecha_vencimiento < CURRENT_DATE)                 AS cobranzaVencida,
-                   (SELECT COALESCE(SUM(stock * costo_actual), 0) FROM inv.inventario i
-                    JOIN inv.productos p ON p.producto_id = i.producto_id)
+                   (SELECT COALESCE(SUM(i.stock * p.costo_actual), 0) FROM inv.inventario i
+                    JOIN inv.productos p ON p.producto_id = i.producto_id
+                    WHERE p.tipo = 'PRODUCTO')
                                                                               AS valorInventario,
-                   (SELECT COUNT(*) FROM inv.inventario WHERE stock <= stock_minimo)
+                   (SELECT COUNT(*) FROM stock_por_producto WHERE stock_total <= 0)
                                                                               AS productosAgotados,
+                   (SELECT COUNT(DISTINCT i.producto_id) FROM inv.inventario i
+                    JOIN inv.productos p ON p.producto_id = i.producto_id
+                    WHERE p.tipo = 'PRODUCTO' AND p.activo
+                      AND i.stock > 0 AND i.stock <= i.stock_minimo)
+                                                                              AS productosBajoStock,
                    (SELECT COUNT(*) FROM ven.promociones WHERE estado = 'ACTIVA'
                     AND CURRENT_DATE BETWEEN vigencia_desde
                    AND COALESCE(vigencia_hasta, 'infinity'::timestamptz))    AS promocionesActivas,
@@ -340,7 +387,7 @@ public interface ReporteRepository extends JpaRepository<Venta, Long> {
             return new ReportDtos.ResumenDashboardResponse(
                     java.math.BigDecimal.ZERO, 0L, java.math.BigDecimal.ZERO,
                     java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO,
-                    java.math.BigDecimal.ZERO, 0L, 0L, 0L, 0L,
+                    java.math.BigDecimal.ZERO, 0L, 0L, 0L, 0L, 0L,
                     java.math.BigDecimal.ZERO);
         }
         Object[] row = (Object[]) result[0];
@@ -351,13 +398,14 @@ public interface ReporteRepository extends JpaRepository<Venta, Long> {
         java.math.BigDecimal cobranza = row[4] == null ? java.math.BigDecimal.ZERO : (java.math.BigDecimal) row[4];
         java.math.BigDecimal valorInv = row[5] == null ? java.math.BigDecimal.ZERO : (java.math.BigDecimal) row[5];
         Long agotados = row[6] == null ? 0L : ((Number) row[6]).longValue();
-        Long promos = row[7] == null ? 0L : ((Number) row[7]).longValue();
-        Long cajas = row[8] == null ? 0L : ((Number) row[8]).longValue();
-        Long devoluciones = row[9] == null ? 0L : ((Number) row[9]).longValue();
-        java.math.BigDecimal totalDevuelto = row[10] == null ? java.math.BigDecimal.ZERO : (java.math.BigDecimal) row[10];
+        Long bajoStock = row[7] == null ? 0L : ((Number) row[7]).longValue();
+        Long promos = row[8] == null ? 0L : ((Number) row[8]).longValue();
+        Long cajas = row[9] == null ? 0L : ((Number) row[9]).longValue();
+        Long devoluciones = row[10] == null ? 0L : ((Number) row[10]).longValue();
+        java.math.BigDecimal totalDevuelto = row[11] == null ? java.math.BigDecimal.ZERO : (java.math.BigDecimal) row[11];
         return new ReportDtos.ResumenDashboardResponse(
                 ventas, tickets, ticketPromedio, saldo, cobranza, valorInv,
-                agotados, promos, cajas, devoluciones, totalDevuelto);
+                agotados, bajoStock, promos, cajas, devoluciones, totalDevuelto);
     }
 
     /**
@@ -443,7 +491,7 @@ public interface ReporteRepository extends JpaRepository<Venta, Long> {
                             tuple.get("producto", String.class),
                             tuple.get("categoria", String.class),
                             // stock (Ajusta a .intValue() si tu record usa Integer)
-                            ((Number) tuple.get("stock")).longValue(),
+                            tuple.get("stock", java.math.BigDecimal.class),
                             // Campos monetarios mapeados a BigDecimal
                             tuple.get("costoActual", java.math.BigDecimal.class),
                             tuple.get("dineroDetenidoEnEstante", java.math.BigDecimal.class),
@@ -464,21 +512,38 @@ public interface ReporteRepository extends JpaRepository<Venta, Long> {
      * acumulado histórico.
      */
     @Query(value = """
-            SELECT CAST(:inicio AS date) AS mes, c.categoria_id AS categoriaId,
-                   c.nombre AS categoria,
-                   SUM(d.cantidad)::numeric(14,2)                       AS unidadesVendidas,
-                   SUM(d.total_linea)::numeric(14,2)                    AS ingreso,
-                   (SUM(d.total_linea) - SUM(d.cantidad * d.costo_unitario))::numeric(14,2)
-                                                                                    AS utilidad,
-                   RANK() OVER (ORDER BY SUM(d.total_linea) DESC)       AS rankingMes,
-                   RANK() OVER (ORDER BY SUM(d.cantidad) DESC)          AS rankingHistorico
-            FROM ven.venta_detalles d
-            JOIN ven.ventas v ON v.venta_id = d.venta_id AND v.estado = 'COMPLETADA'
-            JOIN inv.productos p ON p.producto_id = d.producto_id
-            LEFT JOIN cat.categorias c ON c.categoria_id = p.categoria_id
-            WHERE v.fecha_local BETWEEN :inicio AND :fin
-            GROUP BY c.categoria_id, c.nombre
-            ORDER BY ingreso DESC
+            WITH periodo AS (
+                SELECT c.categoria_id, c.nombre,
+                       SUM(d.cantidad)::numeric(14,2) AS unidades_vendidas,
+                       SUM(d.total_linea)::numeric(14,2) AS ingreso,
+                       (SUM(d.total_linea) - SUM(d.cantidad * d.costo_unitario))::numeric(14,2) AS utilidad,
+                       RANK() OVER (ORDER BY SUM(d.total_linea) DESC) AS ranking_periodo
+                FROM ven.venta_detalles d
+                JOIN ven.ventas v ON v.venta_id = d.venta_id AND v.estado = 'COMPLETADA'
+                JOIN inv.productos p ON p.producto_id = d.producto_id
+                LEFT JOIN cat.categorias c ON c.categoria_id = p.categoria_id
+                WHERE v.fecha_local BETWEEN :inicio AND :fin
+                GROUP BY c.categoria_id, c.nombre
+            ), historico AS (
+                SELECT c.categoria_id,
+                       RANK() OVER (ORDER BY SUM(d.total_linea) DESC) AS ranking_historico
+                FROM ven.venta_detalles d
+                JOIN ven.ventas v ON v.venta_id = d.venta_id AND v.estado = 'COMPLETADA'
+                JOIN inv.productos p ON p.producto_id = d.producto_id
+                LEFT JOIN cat.categorias c ON c.categoria_id = p.categoria_id
+                GROUP BY c.categoria_id
+            )
+            SELECT CAST(:inicio AS date) AS mes,
+                   p.categoria_id AS "categoriaId",
+                   p.nombre AS categoria,
+                   p.unidades_vendidas AS "unidadesVendidas",
+                   p.ingreso,
+                   p.utilidad,
+                   p.ranking_periodo AS "rankingMes",
+                   h.ranking_historico AS "rankingHistorico"
+            FROM periodo p
+            JOIN historico h ON h.categoria_id IS NOT DISTINCT FROM p.categoria_id
+            ORDER BY p.ingreso DESC
             LIMIT 20
             """, nativeQuery = true)
     List<Tuple> findMejoresCategoriasRaw(
@@ -492,8 +557,7 @@ public interface ReporteRepository extends JpaRepository<Venta, Long> {
                         // c.categoria_id (Casteo numérico seguro)
                         ((Number) tuple.get("categoriaId")).longValue(),
                         tuple.get("categoria", String.class),
-                        // Valores calculados en Postgres mapeados a BigDecimal
-                        ((Number) tuple.get("unidadesVendidas")).longValue(),
+                        tuple.get("unidadesVendidas", java.math.BigDecimal.class),
                         tuple.get("ingreso", java.math.BigDecimal.class),
                         tuple.get("utilidad", java.math.BigDecimal.class),
                         // RANK() casteados a Long de forma segura

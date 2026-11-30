@@ -75,7 +75,7 @@ class DashboardInformeServiceTest {
         return new ReportDtos.ResumenDashboardResponse(
                 new BigDecimal("15000.00"), 25L, new BigDecimal("600.00"),
                 new BigDecimal("40000.00"), new BigDecimal("5000.00"),
-                new BigDecimal("1800000.00"), 3L, 2L, 1L, 2L,
+                new BigDecimal("1800000.00"), 3L, 4L, 2L, 1L, 2L,
                 new BigDecimal("150.00"));
     }
 

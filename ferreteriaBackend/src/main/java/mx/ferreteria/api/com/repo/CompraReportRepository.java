@@ -1,14 +1,19 @@
 package mx.ferreteria.api.com.repo;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
+import jakarta.persistence.Tuple;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import mx.ferreteria.api.com.dto.ComDtos.CuentaPagoDetalle;
+import mx.ferreteria.api.com.dto.ComDtos.CompraAnalisisDiaResponse;
+import mx.ferreteria.api.com.dto.ComDtos.CompraAnalisisProveedorResponse;
+import mx.ferreteria.api.com.dto.ComDtos.CompraAnalisisTotalesResponse;
 import mx.ferreteria.api.com.dto.ComDtos.CuentasPagarResponse;
 import mx.ferreteria.api.com.dto.ComDtos.FacturaPendienteResponse;
 import mx.ferreteria.api.com.dto.ComDtos.FacturaProveedorResponse;
@@ -44,6 +49,139 @@ public interface CompraReportRepository extends JpaRepository<Compra, Long> {
             @Param("proveedorId") Integer proveedorId);
 
     @Query(value = """
+            SELECT COUNT(*) AS "numCompras",
+                   COUNT(DISTINCT c.proveedor_id) AS "numProveedores",
+                   COALESCE(SUM(c.total), 0)::numeric(14,2) AS "totalComprado",
+                   COALESCE((
+                       SELECT SUM(d.total)
+                       FROM com.devoluciones_compra d
+                       JOIN com.compras c_dev ON c_dev.compra_id = d.compra_id
+                       WHERE c_dev.estado = 'RECIBIDA'
+                         AND d.fecha >= (CAST(:inicio AS date)::timestamp AT TIME ZONE 'America/Mexico_City')
+                         AND d.fecha < ((CAST(:fin AS date) + 1)::timestamp AT TIME ZONE 'America/Mexico_City')
+                   ), 0)::numeric(14,2) AS "totalDevuelto",
+                   COALESCE(AVG(c.total), 0)::numeric(14,2) AS "ticketPromedio"
+            FROM com.compras c
+            WHERE c.estado = 'RECIBIDA'
+              AND c.fecha_local BETWEEN :inicio AND :fin
+            """, nativeQuery = true)
+    List<Tuple> findAnalisisComprasTotalesRaw(
+            @Param("inicio") LocalDate inicio, @Param("fin") LocalDate fin);
+
+    default CompraAnalisisTotalesResponse findAnalisisComprasTotales(LocalDate inicio, LocalDate fin) {
+        List<Tuple> rows = findAnalisisComprasTotalesRaw(inicio, fin);
+        if (rows.isEmpty()) {
+            return new CompraAnalisisTotalesResponse(0L, 0L,
+                    BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+        }
+        Tuple row = rows.get(0);
+        return new CompraAnalisisTotalesResponse(
+                toLong(row.get("numCompras")),
+                toLong(row.get("numProveedores")),
+                zero(row.get("totalComprado", BigDecimal.class)),
+                zero(row.get("totalDevuelto", BigDecimal.class)),
+                zero(row.get("ticketPromedio", BigDecimal.class)));
+    }
+
+    @Query(value = """
+            WITH compras_dia AS (
+                SELECT c.fecha_local AS fecha, COUNT(*) AS num_compras,
+                       SUM(c.total)::numeric(14,2) AS total_comprado
+                FROM com.compras c
+                WHERE c.estado = 'RECIBIDA' AND c.fecha_local BETWEEN :inicio AND :fin
+                GROUP BY c.fecha_local
+            ), devoluciones_dia AS (
+                SELECT (d.fecha AT TIME ZONE 'America/Mexico_City')::date AS fecha,
+                       SUM(d.total)::numeric(14,2) AS total_devuelto
+                FROM com.devoluciones_compra d
+                JOIN com.compras c ON c.compra_id = d.compra_id AND c.estado = 'RECIBIDA'
+                WHERE d.fecha >= (CAST(:inicio AS date)::timestamp AT TIME ZONE 'America/Mexico_City')
+                  AND d.fecha < ((CAST(:fin AS date) + 1)::timestamp AT TIME ZONE 'America/Mexico_City')
+                GROUP BY (d.fecha AT TIME ZONE 'America/Mexico_City')::date
+            ), fechas AS (
+                SELECT fecha FROM compras_dia
+                UNION
+                SELECT fecha FROM devoluciones_dia
+            )
+            SELECT f.fecha,
+                   COALESCE(c.num_compras, 0) AS "numCompras",
+                   COALESCE(c.total_comprado, 0)::numeric(14,2) AS "totalComprado",
+                   COALESCE(d.total_devuelto, 0)::numeric(14,2) AS "totalDevuelto"
+            FROM fechas f
+            LEFT JOIN compras_dia c ON c.fecha = f.fecha
+            LEFT JOIN devoluciones_dia d ON d.fecha = f.fecha
+            ORDER BY f.fecha
+            """, nativeQuery = true)
+    List<Tuple> findAnalisisComprasPorDiaRaw(
+            @Param("inicio") LocalDate inicio, @Param("fin") LocalDate fin);
+
+    default List<CompraAnalisisDiaResponse> findAnalisisComprasPorDia(LocalDate inicio, LocalDate fin) {
+        return findAnalisisComprasPorDiaRaw(inicio, fin).stream()
+                .map(row -> {
+                    BigDecimal compras = zero(row.get("totalComprado", BigDecimal.class));
+                    BigDecimal devoluciones = zero(row.get("totalDevuelto", BigDecimal.class));
+                    return new CompraAnalisisDiaResponse(
+                            toLocalDate(row.get("fecha")),
+                            toLong(row.get("numCompras")),
+                            compras, devoluciones, compras.subtract(devoluciones));
+                })
+                .toList();
+    }
+
+    @Query(value = """
+            WITH compras_proveedor AS (
+                SELECT c.proveedor_id, COUNT(*) AS num_compras,
+                       SUM(c.total)::numeric(14,2) AS total_comprado,
+                       ROUND(AVG(c.total), 2) AS ticket_promedio
+                FROM com.compras c
+                WHERE c.estado = 'RECIBIDA' AND c.fecha_local BETWEEN :inicio AND :fin
+                GROUP BY c.proveedor_id
+            ), devoluciones_proveedor AS (
+                SELECT d.proveedor_id, SUM(d.total)::numeric(14,2) AS total_devuelto
+                FROM com.devoluciones_compra d
+                JOIN com.compras c ON c.compra_id = d.compra_id AND c.estado = 'RECIBIDA'
+                WHERE d.fecha >= (CAST(:inicio AS date)::timestamp AT TIME ZONE 'America/Mexico_City')
+                  AND d.fecha < ((CAST(:fin AS date) + 1)::timestamp AT TIME ZONE 'America/Mexico_City')
+                GROUP BY d.proveedor_id
+            ), proveedores_periodo AS (
+                SELECT proveedor_id FROM compras_proveedor
+                UNION
+                SELECT proveedor_id FROM devoluciones_proveedor
+            )
+            SELECT pp.proveedor_id AS "proveedorId",
+                   p.razon_social AS proveedor,
+                   COALESCE(cp.num_compras, 0) AS "numCompras",
+                   COALESCE(cp.total_comprado, 0)::numeric(14,2) AS "totalComprado",
+                   COALESCE(dp.total_devuelto, 0)::numeric(14,2) AS "totalDevuelto",
+                   (COALESCE(cp.total_comprado, 0) - COALESCE(dp.total_devuelto, 0))::numeric(14,2)
+                       AS "netoComprado",
+                   COALESCE(cp.ticket_promedio, 0)::numeric(14,2) AS "ticketPromedio"
+            FROM proveedores_periodo pp
+            JOIN com.proveedores p ON p.proveedor_id = pp.proveedor_id
+            LEFT JOIN compras_proveedor cp ON cp.proveedor_id = pp.proveedor_id
+            LEFT JOIN devoluciones_proveedor dp ON dp.proveedor_id = pp.proveedor_id
+            ORDER BY (COALESCE(cp.total_comprado, 0) - COALESCE(dp.total_devuelto, 0)) DESC,
+                     p.razon_social
+            LIMIT 10
+            """, nativeQuery = true)
+    List<Tuple> findAnalisisComprasProveedoresRaw(
+            @Param("inicio") LocalDate inicio, @Param("fin") LocalDate fin);
+
+    default List<CompraAnalisisProveedorResponse> findAnalisisComprasProveedores(
+            LocalDate inicio, LocalDate fin) {
+        return findAnalisisComprasProveedoresRaw(inicio, fin).stream()
+                .map(row -> new CompraAnalisisProveedorResponse(
+                        toInteger(row.get("proveedorId")),
+                        toString(row.get("proveedor")),
+                        toLong(row.get("numCompras")),
+                        zero(row.get("totalComprado", BigDecimal.class)),
+                        zero(row.get("totalDevuelto", BigDecimal.class)),
+                        zero(row.get("netoComprado", BigDecimal.class)),
+                        zero(row.get("ticketPromedio", BigDecimal.class))))
+                .toList();
+    }
+
+    @Query(value = """
             SELECT cp.cuenta_pagar_id, c.folio, cp.estado,
                    cp.monto_total, cp.monto_pagado,
                    cp.monto_total - cp.monto_pagado, c.almacen_id
@@ -67,6 +205,9 @@ public interface CompraReportRepository extends JpaRepository<Compra, Long> {
         if (o == null) return null;
         if (o instanceof BigDecimal bd) return bd;
         return new BigDecimal(o.toString());
+    }
+    private static BigDecimal zero(BigDecimal value) {
+        return value == null ? BigDecimal.ZERO : value;
     }
     private static String toString(Object o) { return o == null ? null : o.toString(); }
     private static java.time.LocalDate toLocalDate(Object o) {

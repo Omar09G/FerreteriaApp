@@ -66,6 +66,8 @@ public class DashboardInformePdfService {
                     par = !par);
             agregarKpi(kpis, "Productos agotados", PdfEstilo.conteo(resumen.productosAgotados()),
                     par = !par);
+            agregarKpi(kpis, "Productos bajo mínimo", PdfEstilo.conteo(resumen.productosBajoStock()),
+                    par = !par);
             agregarKpi(kpis, "Promociones activas", PdfEstilo.conteo(resumen.promocionesActivas()),
                     par = !par);
             agregarKpi(kpis, "Cajas abiertas al cierre", PdfEstilo.conteo(resumen.cajasAbiertas()),

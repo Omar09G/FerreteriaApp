@@ -982,6 +982,8 @@ CREATE TABLE IF NOT EXISTS com.devoluciones_compra (
     forma_abono_id  INTEGER REFERENCES cat.formas_pago(forma_pago_id),
     usuario_id      INTEGER NOT NULL REFERENCES seg.usuarios(usuario_id)
 );
+CREATE INDEX IF NOT EXISTS idx_devoluciones_compra_fecha
+    ON com.devoluciones_compra(fecha DESC);
 
 CREATE TABLE IF NOT EXISTS com.devolucion_compra_detalles (
     devolucion_id  BIGINT NOT NULL REFERENCES com.devoluciones_compra(devolucion_id) ON DELETE CASCADE,

@@ -117,7 +117,7 @@ class ReporteControllerTest {
                 ResumenDashboardResponse r1 = new ResumenDashboardResponse(
                                 new BigDecimal("15000.00"), 25L, new BigDecimal("800.00"),
                                 new BigDecimal("40000.00"), new BigDecimal("5000.00"),
-                                new BigDecimal("1800000.00"), 3L, 2L, 1L, 2L,
+                                new BigDecimal("1800000.00"), 3L, 5L, 2L, 1L, 2L,
                                 new BigDecimal("150.00"));
                 when(service.resumenDashboard(any(), any())).thenReturn(r1);
 
@@ -125,7 +125,8 @@ class ReporteControllerTest {
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.success").value(true))
                                 .andExpect(jsonPath("$.data.ventasEnRango").value(15000.00))
-                                .andExpect(jsonPath("$.data.ticketsEnRango").value(25));
+                                .andExpect(jsonPath("$.data.ticketsEnRango").value(25))
+                                .andExpect(jsonPath("$.data.productosBajoStock").value(5));
         }
 
         @Test

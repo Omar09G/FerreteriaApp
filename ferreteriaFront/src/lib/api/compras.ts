@@ -2,6 +2,7 @@ import http from "./client";
 import type {
 	AbonoProveedorRequest,
 	AbonoProveedorResponse,
+	CompraAnalisis,
 	Compra,
 	CompraRequest,
 	CuentasPagar,
@@ -31,6 +32,16 @@ export async function apiCompras(p: {
 	if (p.hasta) params.hasta = p.hasta;
 	const { data } = await http.get<PageEnvelope<Compra>>("/compras", { params });
 	return data;
+}
+
+export async function apiAnalisisCompras(
+	inicio: string,
+	fin: string,
+): Promise<CompraAnalisis> {
+	const { data } = await http.get<Envelope<CompraAnalisis>>("/compras/analisis", {
+		params: { fechaInicio: inicio, fechaFin: fin },
+	});
+	return data.data;
 }
 
 export async function apiCrearCompra(body: CompraRequest): Promise<Compra> {

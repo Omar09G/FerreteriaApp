@@ -32,6 +32,7 @@ const RESUMEN = {
 	cobranzaVencida: 2500,
 	valorInventario: 800000,
 	productosAgotados: 0,
+	productosBajoStock: 4,
 	promocionesActivas: 3,
 	cajasAbiertas: 2,
 	devolucionesEnRango: 1,
@@ -105,6 +106,7 @@ describe("DashboardPage (smoke)", () => {
 			"Cobranza vencida",
 			"Valor de inventario",
 			"Productos agotados",
+			"Productos bajo mínimo",
 			"Promociones activas",
 			"Cajas abiertas",
 		]) {
@@ -112,6 +114,9 @@ describe("DashboardPage (smoke)", () => {
 		}
 		// El contador del KPI anima desde 0 con spring: esperar el valor final.
 		expect(await screen.findByText("320", {}, { timeout: 5000 })).toBeInTheDocument();
+		expect(
+			screen.getByRole("link", { name: /Productos bajo mínimo/ }),
+		).toHaveAttribute("href", "/inventario/stock?soloBajoStock=1");
 	});
 
   it("muestra el enlace a reportes detallados", async () => {

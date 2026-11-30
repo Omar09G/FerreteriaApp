@@ -352,11 +352,33 @@ export default function DashboardPage() {
                 indice={7}
               />
             )}
+            {data.productosBajoStock > 0 ? (
+              <Link to="/inventario/stock?soloBajoStock=1" className="block">
+                <KPI
+                  icono={<AlertTriangle className="h-5 w-5" />}
+                  label="Productos bajo mínimo"
+                  valor={String(data.productosBajoStock)}
+                  alerta="warn"
+                  indice={8}
+                  numerico={{
+                    valor: data.productosBajoStock,
+                    formato: (n) => String(Math.round(n)),
+                  }}
+                />
+              </Link>
+            ) : (
+              <KPI
+                icono={<AlertTriangle className="h-5 w-5" />}
+                label="Productos bajo mínimo"
+                valor="0"
+                indice={8}
+              />
+            )}
             <KPI
               icono={<TrendingUp className="h-5 w-5" />}
               label="Promociones activas"
               valor={String(data.promocionesActivas)}
-              indice={8}
+              indice={9}
               numerico={{
                 valor: data.promocionesActivas,
                 formato: (n) => String(Math.round(n)),
@@ -366,7 +388,7 @@ export default function DashboardPage() {
               icono={<Store className="h-5 w-5" />}
               label="Cajas abiertas"
               valor={String(data.cajasAbiertas)}
-              indice={9}
+              indice={10}
               numerico={{
                 valor: data.cajasAbiertas,
                 formato: (n) => String(Math.round(n)),
@@ -386,9 +408,8 @@ export default function DashboardPage() {
             }
           >
             <p className="text-sm text-muted">
-              Consulta los reportes detallados (ventas por hora, días de mayor
-              venta, productos y clientes) desde la sección Reportes, con el
-              mismo rango de fechas.
+              Consulta ventas, compras, clientes, vendedores e inventario en la
+              sección Reportes, con el mismo rango de fechas.
             </p>
           </Card>
         </>

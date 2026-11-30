@@ -40,6 +40,37 @@ export interface CompraRequest {
   detalles: { productoId: number; cantidad: number; costoUnitario: number }[];
 }
 
+export interface CompraAnalisisDia {
+  fecha: string;
+  numCompras: number;
+  totalComprado: number;
+  totalDevuelto: number;
+  netoComprado: number;
+}
+
+export interface CompraAnalisisProveedor {
+  proveedorId: number;
+  proveedor: string;
+  numCompras: number;
+  totalComprado: number;
+  totalDevuelto: number;
+  netoComprado: number;
+  ticketPromedio: number;
+}
+
+export interface CompraAnalisis {
+  fechaInicio: string;
+  fechaFin: string;
+  numCompras: number;
+  numProveedores: number;
+  totalComprado: number;
+  totalDevuelto: number;
+  netoComprado: number;
+  ticketPromedio: number;
+  comprasPorDia: CompraAnalisisDia[];
+  principalesProveedores: CompraAnalisisProveedor[];
+}
+
 export interface CuentasPagar {
   cuentaPagarId: number;
   compraFolio: string;

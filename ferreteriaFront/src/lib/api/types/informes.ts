@@ -81,6 +81,7 @@ export interface ResumenDashboard {
   cobranzaVencida: number;
   valorInventario: number;
   productosAgotados: number;
+  productosBajoStock: number;
   promocionesActivas: number;
   cajasAbiertas: number;
   devolucionesEnRango: number;

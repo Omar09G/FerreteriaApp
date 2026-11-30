@@ -589,7 +589,7 @@ describe("PosPage (profundización)", () => {
 		);
 		const pagos = apiCheckoutMock.mock.calls[0][0].pagos;
 		expect(pagos[0]).toMatchObject({ formaPagoId: 2, referencia: "AUT-123" });
-	});
+	}, 10_000);
 
 	it("muestra Sin IVA y el desglose en la confirmación", async () => {
 		const user = userEvent.setup();

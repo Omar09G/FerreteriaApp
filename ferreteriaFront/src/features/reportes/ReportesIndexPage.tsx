@@ -6,6 +6,7 @@ import {
 	LayoutDashboard,
 	Medal,
 	ShoppingCart,
+	Truck,
 	Users,
 	UserCheck,
 } from "lucide-react";
@@ -25,6 +26,12 @@ const ENTRADAS = [
 		etiqueta: "Horas pico",
 		descripcion: "Horas de mayor actividad.",
 		icono: <Clock3 className="h-5 w-5" />,
+	},
+	{
+		a: "/reportes/analisis-compras",
+		etiqueta: "Análisis de compras",
+		descripcion: "Compras recibidas, devoluciones y proveedores principales.",
+		icono: <Truck className="h-5 w-5" />,
 	},
 	{
 		a: "/reportes/mejores-dias",
@@ -64,8 +71,8 @@ const ENTRADAS = [
 	},
 	{
 		a: "/reportes/productos-sin-movimiento",
-		etiqueta: "Productos sin Movimiento",
-		descripcion: "Productos sin venta en el periodo.",
+		etiqueta: "Inventario sin movimiento",
+		descripcion: "Productos sin venta en los últimos 60 días.",
 		icono: <ShoppingCart className="h-5 w-5" />,
 	},
 	{

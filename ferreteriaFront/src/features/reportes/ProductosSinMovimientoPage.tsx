@@ -106,7 +106,7 @@ export default function ProductosSinMovimientoPage() {
 		<div className="space-y-4">
 			<ReporteHeader
 				titulo="Productos sin movimiento"
-				subtitulo="Productos sin venta en el periodo (dinero detenido en estante)."
+				subtitulo="Productos sin venta en los últimos 60 días, con capital detenido y prioridad de promoción."
 			/>
 			{isLoading && <ChartSkeleton />}
 			{data && data.length > 0 && (
@@ -126,8 +126,8 @@ export default function ProductosSinMovimientoPage() {
 			)}
 			{data && data.length === 0 && (
 				<EmptyState
-					title="No hay productos sin movimiento"
-					descripcion="No hay productos sin movimiento en el periodo seleccionado."
+					title="No hay productos sin venta en 60 días"
+					descripcion="El inventario activo registró ventas durante los últimos 60 días."
 				/>
 			)}
 			<CardListReportes />

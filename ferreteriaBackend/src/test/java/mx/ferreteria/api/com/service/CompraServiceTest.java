@@ -276,6 +276,30 @@ class CompraServiceTest {
     }
 
     @Test
+    @DisplayName("analisis: combina compras, devoluciones y proveedores para el periodo")
+    void analisis_compras() {
+        LocalDate inicio = LocalDate.of(2026, 11, 1);
+        LocalDate fin = LocalDate.of(2026, 11, 30);
+        doReturn(new mx.ferreteria.api.com.dto.ComDtos.CompraAnalisisTotalesResponse(
+                2L, 1L, new BigDecimal("200.00"), new BigDecimal("20.00"), new BigDecimal("100.00")))
+                .when(reportRepo).findAnalisisComprasTotales(inicio, fin);
+        doReturn(List.of(new mx.ferreteria.api.com.dto.ComDtos.CompraAnalisisDiaResponse(
+                inicio, 1L, new BigDecimal("120.00"), new BigDecimal("20.00"), new BigDecimal("100.00"))))
+                .when(reportRepo).findAnalisisComprasPorDia(inicio, fin);
+        doReturn(List.of(new mx.ferreteria.api.com.dto.ComDtos.CompraAnalisisProveedorResponse(
+                7, "Acme", 2L, new BigDecimal("200.00"), new BigDecimal("20.00"),
+                new BigDecimal("180.00"), new BigDecimal("100.00"))))
+                .when(reportRepo).findAnalisisComprasProveedores(inicio, fin);
+
+        var result = service.analisis(inicio, fin);
+
+        assertThat(result.netoComprado()).isEqualByComparingTo("180.00");
+        assertThat(result.numCompras()).isEqualTo(2L);
+        assertThat(result.comprasPorDia()).hasSize(1);
+        assertThat(result.principalesProveedores().get(0).proveedor()).isEqualTo("Acme");
+    }
+
+    @Test
     @DisplayName("cuentasPagar: con estado pasa el parametro")
     void cuentasPagar_conEstado() {
         var v = new mx.ferreteria.api.com.dto.ComDtos.CuentasPagarResponse(

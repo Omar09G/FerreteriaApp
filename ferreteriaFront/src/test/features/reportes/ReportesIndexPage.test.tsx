@@ -18,6 +18,7 @@ describe("ReportesIndexPage (smoke)", () => {
 		expect(screen.getByRole("heading", { name: "Reportes" })).toBeInTheDocument();
 		for (const nombre of [
 			"Ventas totales",
+			"Análisis de compras",
 			"Horas pico",
 			"Mejores días",
 			"Top productos",
@@ -25,7 +26,7 @@ describe("ReportesIndexPage (smoke)", () => {
 			"Mejores vendedores",
 			"Cierre diario",
 			"Mejores Categorías",
-			"Productos sin Movimiento",
+			"Inventario sin movimiento",
 			"Panel de control",
 		]) {
 			expect(screen.getByText(nombre)).toBeInTheDocument();
@@ -50,13 +51,14 @@ describe("ReportesIndexPage (smoke)", () => {
 	it("todas las entradas enlazan a su ruta correspondiente", () => {
 		renderPage();
 		const rutas: Array<[RegExp, string]> = [
+			[/análisis de compras/i, "/reportes/analisis-compras"],
 			[/horas pico/i, "/reportes/horas-pico"],
 			[/mejores días/i, "/reportes/mejores-dias"],
 			[/top productos/i, "/reportes/top-productos"],
 			[/mejores clientes/i, "/reportes/mejores-clientes"],
 			[/mejores vendedores/i, "/reportes/mejores-vendedores"],
 			[/mejores categorías/i, "/reportes/mejores-categorias"],
-			[/productos sin movimiento/i, "/reportes/productos-sin-movimiento"],
+			[/inventario sin movimiento/i, "/reportes/productos-sin-movimiento"],
 		];
 		for (const [nombre, href] of rutas) {
 			expect(screen.getByRole("link", { name: nombre })).toHaveAttribute(
@@ -64,6 +66,6 @@ describe("ReportesIndexPage (smoke)", () => {
 				href,
 			);
 		}
-		expect(screen.getAllByRole("link")).toHaveLength(10);
+		expect(screen.getAllByRole("link")).toHaveLength(11);
 	});
 });

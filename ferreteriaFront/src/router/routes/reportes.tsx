@@ -9,6 +9,7 @@ const MejoresDiasPage = withFallback(() => import("@/features/reportes/MejoresDi
 const MejoresClientesPage = withFallback(() => import("@/features/reportes/MejoresClientesPage"));
 const MejoresVendedoresPage = withFallback(() => import("@/features/reportes/MejoresVendedoresPage"));
 const CierreDiarioPage = withFallback(() => import("@/features/reportes/CierreDiarioPage"));
+const ComprasAnalisisPage = withFallback(() => import("@/features/reportes/ComprasAnalisisPage"));
 const ReportesIndexPage = withFallback(() => import("@/features/reportes/ReportesIndexPage"));
 const MejoresCategoriasPage = withFallback(() => import("@/features/reportes/MejoresCategoriasPage"));
 const ProductosSinMovimientoPage = withFallback(() => import("@/features/reportes/ProductosSinMovimientoPage"));
@@ -17,6 +18,7 @@ export const reportesChildren = [
   { index: true, element: <ReportesIndexPage /> },
   { path: "horas-pico", element: <HorasPicoPage /> },
   { path: "ventas-totales", element: <VentasTotalesPage /> },
+  { path: "analisis-compras", element: <ComprasAnalisisPage /> },
   { path: "top-productos", element: <TopProductosPage /> },
   { path: "mejores-dias", element: <MejoresDiasPage /> },
   { path: "mejores-clientes", element: <MejoresClientesPage /> },

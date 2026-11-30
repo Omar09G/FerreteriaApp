@@ -77,7 +77,7 @@ describe("ProductosSinMovimientoPage (smoke)", () => {
 		vi.mocked(apiProductosSinMovimiento).mockResolvedValueOnce([]);
 		renderPage();
 		expect(
-			await screen.findByText("No hay productos sin movimiento"),
+			await screen.findByText("No hay productos sin venta en 60 días"),
 		).toBeInTheDocument();
 	});
 });

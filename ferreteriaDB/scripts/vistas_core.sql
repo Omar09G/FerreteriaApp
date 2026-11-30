@@ -81,20 +81,25 @@ WITH detalle_costo AS (
            SUM(d.cantidad * d.costo_unitario) AS costo_ventas
     FROM ven.venta_detalles d
     GROUP BY d.venta_id
+), ventas_con_costo AS (
+    SELECT v.venta_id, v.fecha_local, v.subtotal, v.iva,
+           v.descuento_total, v.total,
+           COALESCE(dc.costo_ventas, 0) AS costo_ventas
+    FROM ven.ventas v
+    LEFT JOIN detalle_costo dc ON dc.venta_id = v.venta_id
+    WHERE v.estado = 'COMPLETADA'
 )
-SELECT v.fecha_local                                    AS fecha,
-       COUNT(*)                                         AS num_ventas,
-       SUM(v.subtotal)::numeric(14,2)                   AS subtotal,
-       SUM(v.iva)::numeric(14,2)                        AS iva,
-       SUM(v.descuento_total)::numeric(14,2)            AS descuentos,
-       SUM(v.total)::numeric(14,2)                      AS total_vendido,
-       ROUND(AVG(v.total), 2)                           AS ticket_promedio,
-       COALESCE(dc.costo_ventas, 0)::numeric(14,2)      AS costo_ventas,
-       (SUM(v.subtotal) - COALESCE(dc.costo_ventas, 0))::numeric(14,2) AS utilidad_bruta
-FROM ven.ventas v
-LEFT JOIN detalle_costo dc ON dc.venta_id = v.venta_id
-WHERE v.estado = 'COMPLETADA'
-GROUP BY v.fecha_local, dc.costo_ventas
+SELECT fecha_local                                    AS fecha,
+       COUNT(*)                                       AS num_ventas,
+       SUM(subtotal)::numeric(14,2)                   AS subtotal,
+       SUM(iva)::numeric(14,2)                        AS iva,
+       SUM(descuento_total)::numeric(14,2)            AS descuentos,
+       SUM(total)::numeric(14,2)                      AS total_vendido,
+       ROUND(AVG(total), 2)                           AS ticket_promedio,
+       SUM(costo_ventas)::numeric(14,2)               AS costo_ventas,
+       (SUM(subtotal) - SUM(costo_ventas))::numeric(14,2) AS utilidad_bruta
+FROM ventas_con_costo
+GROUP BY fecha_local
 ORDER BY fecha DESC;
 
 -- ===== §16.5 Ingresos (flujo percibido) =====
@@ -322,9 +327,9 @@ SELECT p.producto_id,
        p.codigo,
        p.nombre                                              AS producto,
        c.nombre                                              AS categoria,
-       i.stock,
+       SUM(i.stock)::numeric(12,3)                           AS stock,
        p.costo_actual,
-       (i.stock * p.costo_actual)::numeric(14,2)             AS dinero_detenido_en_estante,
+       SUM(i.stock * p.costo_actual)::numeric(14,2)           AS dinero_detenido_en_estante,
        uv.ultima                                             AS ultima_venta,
        CASE WHEN uv.ultima IS NULL THEN 9999
             ELSE EXTRACT(day FROM now() - uv.ultima)::int
@@ -334,13 +339,15 @@ SELECT p.producto_id,
             WHEN now() - uv.ultima > interval '60 days' THEN 'ALTO_MAYOR_60D'
             ELSE 'MODERADO' END                              AS prioridad_promocion,
        p.imagen_url                                          AS imagen_url
-FROM inv.inventario i
-JOIN inv.productos p  ON p.producto_id  = i.producto_id
+FROM inv.productos p
+JOIN inv.inventario i ON i.producto_id = p.producto_id
                      AND p.tipo = 'PRODUCTO' AND p.activo
 LEFT JOIN cat.categorias c ON c.categoria_id = p.categoria_id
 LEFT JOIN ultima_venta uv  ON uv.producto_id = i.producto_id
-WHERE i.stock > 0
-  AND (uv.ultima IS NULL OR now() - uv.ultima > interval '60 days')
+WHERE uv.ultima IS NULL OR now() - uv.ultima > interval '60 days'
+GROUP BY p.producto_id, p.codigo, p.nombre, c.nombre, p.costo_actual,
+         uv.ultima, p.imagen_url
+HAVING SUM(i.stock) > 0
 ORDER BY dinero_detenido_en_estante DESC;
 
 -- ===== §21.6 Promociones vigentes y uso de líneas de crédito =====

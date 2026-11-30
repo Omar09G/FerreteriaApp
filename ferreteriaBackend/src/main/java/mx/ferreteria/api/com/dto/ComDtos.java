@@ -49,6 +49,33 @@ public final class ComDtos {
             String notas, List<CompraDetalleResponse> detalles) {
     }
 
+    public record CompraAnalisisResponse(
+            LocalDate fechaInicio, LocalDate fechaFin,
+            Long numCompras, Long numProveedores,
+            BigDecimal totalComprado, BigDecimal totalDevuelto,
+            BigDecimal netoComprado, BigDecimal ticketPromedio,
+            List<CompraAnalisisDiaResponse> comprasPorDia,
+            List<CompraAnalisisProveedorResponse> principalesProveedores) {
+    }
+
+    public record CompraAnalisisDiaResponse(
+            LocalDate fecha, Long numCompras,
+            BigDecimal totalComprado, BigDecimal totalDevuelto,
+            BigDecimal netoComprado) {
+    }
+
+    public record CompraAnalisisProveedorResponse(
+            Integer proveedorId, String proveedor, Long numCompras,
+            BigDecimal totalComprado, BigDecimal totalDevuelto,
+            BigDecimal netoComprado, BigDecimal ticketPromedio) {
+    }
+
+    public record CompraAnalisisTotalesResponse(
+            Long numCompras, Long numProveedores,
+            BigDecimal totalComprado, BigDecimal totalDevuelto,
+            BigDecimal ticketPromedio) {
+    }
+
     // ─── Cuentas por pagar (com.vw_cuentas_pagar) ───────────────────
     public record CuentasPagarResponse(
             Long cuentaPagarId, String compraFolio, String proveedor,
