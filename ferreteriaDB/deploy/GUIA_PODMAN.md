@@ -439,7 +439,7 @@ Editar `.env` (`PG_MEM_LIMIT`, `PG_CPUS`, `PG_SHM_SIZE`) **y** `conf/postgresql.
 | Almacenamiento | SSD SATA | NVMe | NVMe RAID |
 
 Horizontal (varias sucursales/picos): activar réplica (§10) para reportes y migrar a
-Kubernetes (`deploy/k8s/` o `deploy/terraform/`) donde PgBouncer escala 2→6 réplicas automáticamente.
+Kubernetes (`deploy/k8s/` o `deploy/terraform/`) donde PgBouncer escala 2→4 réplicas automáticamente.
 
 ---
 

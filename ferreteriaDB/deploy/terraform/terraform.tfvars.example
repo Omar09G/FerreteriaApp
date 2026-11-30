@@ -21,9 +21,9 @@ storage_size      = "20Gi"
 # Escalamiento HORIZONTAL del pool
 pgbouncer_replicas        = 2
 pgbouncer_hpa_min         = 2
-pgbouncer_hpa_max         = 6
+pgbouncer_hpa_max         = 4
 pgbouncer_hpa_cpu_target  = 70
 
 # Migración
-load_demo_data = true   # false para producción (omite 05_dummy.sql)
+load_demo_data = false  # true solo para ambientes demo (incluye 05_dummy.sql)
 run_migration  = true

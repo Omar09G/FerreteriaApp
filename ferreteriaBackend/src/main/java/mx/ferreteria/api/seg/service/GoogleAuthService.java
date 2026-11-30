@@ -2,11 +2,11 @@ package mx.ferreteria.api.seg.service;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Map;
-import java.util.UUID;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -60,21 +60,37 @@ public class GoogleAuthService {
     private RestClient rest = RestClient.create();
     private final SecureRandom aleatorio = new SecureRandom();
 
+    public record SolicitudAutorizacion(String url, String state) { }
+
     /** Seam para tests: sustituye el cliente HTTP real por uno mockeado. */
     void restClientParaTests(RestClient rest) {
         this.rest = rest;
     }
 
-    /** URL de autorización para redirigir al usuario a Google. */
-    public String urlAutorizacion(String state) {
+    /** Inicia OAuth con un state aleatorio que el controller vincula a una cookie temporal. */
+    public SolicitudAutorizacion iniciarAutorizacion() {
         exigirConfigurado();
-        String s = state == null || state.isBlank() ? UUID.randomUUID().toString() : state;
-        return "https://accounts.google.com/o/oauth2/v2/auth"
+        byte[] bytes = new byte[32];
+        aleatorio.nextBytes(bytes);
+        String state = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+        String url = "https://accounts.google.com/o/oauth2/v2/auth"
                 + "?client_id=" + enc(props.clientId())
                 + "&redirect_uri=" + enc(props.redirectUri())
                 + "&response_type=code&scope=" + enc("openid email profile")
                 + "&access_type=online&prompt=select_account"
-                + "&state=" + enc(s);
+                + "&state=" + enc(state);
+        return new SolicitudAutorizacion(url, state);
+    }
+
+    /** Compara solo estados generados con el formato y longitud esperados. */
+    public boolean stateValido(String esperado, String recibido) {
+        if (esperado == null || recibido == null
+                || !esperado.matches("[A-Za-z0-9_-]{43}")
+                || !recibido.matches("[A-Za-z0-9_-]{43}")) {
+            return false;
+        }
+        return MessageDigest.isEqual(esperado.getBytes(StandardCharsets.US_ASCII),
+                recibido.getBytes(StandardCharsets.US_ASCII));
     }
 
     /**

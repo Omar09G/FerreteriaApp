@@ -58,7 +58,7 @@ public class FotoStorageService implements FotoStoragePort {
      */
     @Override
     public String subir(String contentType, String nombreOriginal, InputStream datos, long tamano) {
-        String extension = Fotos.extensionPara(contentType, nombreOriginal);
+        Fotos.extensionPara(contentType, nombreOriginal);
         long maxBytes = props.maxMb() * 1024L * 1024L;
         if (tamano > maxBytes) {
             throw new ValidacionException(ErrorCode.ARCHIVO_MUY_GRANDE, props.maxMb());
@@ -70,7 +70,7 @@ public class FotoStorageService implements FotoStoragePort {
             throw new ValidacionException(ErrorCode.SERVICIO_NO_DISPONIBLE);
         }
         OptimizadorImagen.ImagenOptimizada optimizada =
-                OptimizadorImagen.optimizar(bytes, contentType, extension);
+                OptimizadorImagen.optimizar(bytes);
         String objeto = UUID.randomUUID() + optimizada.extension();
         try {
             MinioClient minio = cliente();

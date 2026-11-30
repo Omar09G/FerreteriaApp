@@ -38,6 +38,26 @@ class RangoFechasTest {
     }
 
     @Test
+    @DisplayName("rango máximo de 366 fechas se acepta")
+    void rangoMaximoPermitido() {
+        LocalDate inicio = LocalDate.of(2025, 1, 1);
+
+        var r = RangoFechas.of(inicio, inicio.plusDays(RangoFechas.MAX_DIAS - 1));
+
+        assertThat(r.fin()).isEqualTo(inicio.plusDays(RangoFechas.MAX_DIAS - 1));
+    }
+
+    @Test
+    @DisplayName("rango mayor a 366 fechas se rechaza")
+    void rangoMayorAlMaximo_rechazado() {
+        LocalDate inicio = LocalDate.of(2025, 1, 1);
+
+        assertThatThrownBy(() -> RangoFechas.of(inicio, inicio.plusDays(RangoFechas.MAX_DIAS)))
+                .isInstanceOfSatisfying(ValidacionException.class,
+                        e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.VALOR_INVALIDO));
+    }
+
+    @Test
     @DisplayName("fechaInicio después de fechaFin -> 400 VALOR_INVALIDO")
     void rangoInvertido_rechazado() {
         assertThatThrownBy(() -> RangoFechas.of(LocalDate.of(2026, 2, 1), LocalDate.of(2026, 1, 31)))

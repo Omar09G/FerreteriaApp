@@ -340,7 +340,7 @@ resource "kubernetes_deployment_v1" "pgbouncer" {
           env { name = "DEFAULT_POOL_SIZE";   value = "50" }
           env { name = "MIN_POOL_SIZE";       value = "10" }
           env { name = "RESERVE_POOL_SIZE";   value = "10" }
-          env { name = "MAX_DB_CONNECTIONS";  value = "120" }
+          env { name = "MAX_DB_CONNECTIONS";  value = "60" }
 
           port {
             container_port = 6432
@@ -418,7 +418,7 @@ resource "kubernetes_pod_disruption_budget_v1" "pgbouncer" {
 }
 
 # ----------------------------------------------------------------------------
-# NetworkPolicy: solo PgBouncer → PostgreSQL; apps del namespace → PgBouncer
+# NetworkPolicy: PgBouncer + migración → PostgreSQL; apps del namespace → PgBouncer
 # ----------------------------------------------------------------------------
 resource "kubernetes_network_policy" "postgres_ingress" {
   metadata {
@@ -436,6 +436,11 @@ resource "kubernetes_network_policy" "postgres_ingress" {
       from {
         pod_selector {
           match_labels = { app = "pgbouncer" }
+        }
+      }
+      from {
+        pod_selector {
+          match_labels = { app = "db-init" }
         }
       }
       port {

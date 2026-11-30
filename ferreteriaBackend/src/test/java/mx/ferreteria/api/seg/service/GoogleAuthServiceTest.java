@@ -96,14 +96,17 @@ class GoogleAuthServiceTest {
     }
 
     @Test
-    @DisplayName("urlAutorizacion: apunta a Google con client_id y state")
+    @DisplayName("iniciarAutorizacion genera state aleatorio para Google")
     void urlAutorizacion_ok() {
-        String url = service.urlAutorizacion("estado-1");
+        var solicitud = service.iniciarAutorizacion();
 
-        assertThat(url).startsWith("https://accounts.google.com/o/oauth2/v2/auth");
-        assertThat(url).contains("client_id=cid-test");
-        assertThat(url).contains("state=estado-1");
-        assertThat(url).contains("scope=openid");
+        assertThat(solicitud.url()).startsWith("https://accounts.google.com/o/oauth2/v2/auth");
+        assertThat(solicitud.url()).contains("client_id=cid-test");
+        assertThat(solicitud.url()).contains("state=" + solicitud.state());
+        assertThat(solicitud.url()).contains("scope=openid");
+        assertThat(solicitud.state()).matches("[A-Za-z0-9_-]{43}");
+        assertThat(service.stateValido(solicitud.state(), solicitud.state())).isTrue();
+        assertThat(service.stateValido(solicitud.state(), "estado-atacante")).isFalse();
     }
 
     @Test
@@ -114,7 +117,7 @@ class GoogleAuthServiceTest {
                 usuarios, admin, empleados, otp, authService, passwordEncoder,
                 new ObjectMapper());
 
-        assertThatThrownBy(() -> vacio.urlAutorizacion(null))
+        assertThatThrownBy(vacio::iniciarAutorizacion)
                 .isInstanceOfSatisfying(ValidacionException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.OAUTH_FALLIDO));
         assertThatThrownBy(() -> vacio.callback("code"))

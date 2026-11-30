@@ -2,6 +2,8 @@ package mx.ferreteria.api.seg.api;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -207,41 +209,89 @@ class AuthControllerTest {
         }
 
         @Test
-        @DisplayName("GET /auth/oauth2/google -> 200 con URL de autorización")
+        @DisplayName("GET /auth/oauth2/google crea state aleatorio en cookie HttpOnly")
         void googleInit_ok() throws Exception {
-                when(googleAuthService.urlAutorizacion(null))
-                                .thenReturn("https://accounts.google.com/o/oauth2/v2/auth?x=1");
+                when(googleAuthService.iniciarAutorizacion())
+                                .thenReturn(new GoogleAuthService.SolicitudAutorizacion(
+                                                "https://accounts.google.com/o/oauth2/v2/auth?state=state-1",
+                                                "state-1"));
 
                 mvc.perform(get("/api/v1/auth/oauth2/google"))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.success").value(true))
                                 .andExpect(jsonPath("$.data.url")
-                                                .value("https://accounts.google.com/o/oauth2/v2/auth?x=1"));
+                                                .value("https://accounts.google.com/o/oauth2/v2/auth?state=state-1"))
+                                .andExpect(header().string("Set-Cookie",
+                                                org.hamcrest.Matchers.allOf(
+                                                                org.hamcrest.Matchers.containsString("google_oauth_state=state-1"),
+                                                                org.hamcrest.Matchers.containsString("HttpOnly"),
+                                                                org.hamcrest.Matchers.containsString("SameSite=Lax"),
+                                                                org.hamcrest.Matchers.containsString("Max-Age=300"),
+                                                                org.hamcrest.Matchers.containsString(
+                                                                                "Path=/api/v1/auth/oauth2/google/callback"))));
         }
 
         @Test
-        @DisplayName("GET /auth/oauth2/google/callback con challenge -> 302 al frontend")
+        @DisplayName("GET /auth/oauth2/google/callback con state coincidente -> 302 al frontend")
         void googleCallback_ok_redirects() throws Exception {
+                when(googleAuthService.stateValido("state-1", "state-1")).thenReturn(true);
                 when(googleAuthService.callback("code-abc"))
                                 .thenReturn(new OtpChallengeResponse("ch-9",
                                                 java.util.List.of("email"), "nu***@x", null, 300, false, null));
 
                 mvc.perform(get("/api/v1/auth/oauth2/google/callback")
-                                .queryParam("code", "code-abc"))
+                                .queryParam("code", "code-abc")
+                                .queryParam("state", "state-1")
+                                .cookie(new jakarta.servlet.http.Cookie("google_oauth_state", "state-1")))
                                 .andExpect(status().isFound())
                                 .andExpect(header().string("Location",
-                                                "http://localhost:5173/auth/callback?challengeId=ch-9"));
+                                                "http://localhost:5173/auth/callback?challengeId=ch-9"))
+                                .andExpect(header().string("Set-Cookie",
+                                                org.hamcrest.Matchers.allOf(
+                                                                org.hamcrest.Matchers.containsString("google_oauth_state="),
+                                                                org.hamcrest.Matchers.containsString("Max-Age=0"))));
+        }
+
+        @Test
+        @DisplayName("GET /auth/oauth2/google/callback con state ausente o incorrecto no canjea code")
+        void googleCallback_stateInvalido_rechazado() throws Exception {
+                mvc.perform(get("/api/v1/auth/oauth2/google/callback")
+                                .queryParam("code", "code-abc")
+                                .queryParam("state", "state-2")
+                                .cookie(new jakarta.servlet.http.Cookie("google_oauth_state", "state-1")))
+                                .andExpect(status().isFound())
+                                .andExpect(header().string("Location",
+                                                "http://localhost:5173/auth/callback?error=OAUTH_FALLIDO"));
+
+                verify(googleAuthService, never()).callback(any());
+        }
+
+        @Test
+        @DisplayName("GET /auth/oauth2/google/callback sin state no canjea code")
+        void googleCallback_stateAusente_rechazado() throws Exception {
+                mvc.perform(get("/api/v1/auth/oauth2/google/callback")
+                                .queryParam("code", "code-abc")
+                                .cookie(new jakarta.servlet.http.Cookie("google_oauth_state", "state-1")))
+                                .andExpect(status().isFound())
+                                .andExpect(header().string("Location",
+                                                "http://localhost:5173/auth/callback?error=OAUTH_FALLIDO"));
+
+                verify(googleAuthService, never()).callback(any());
         }
 
         @Test
         @DisplayName("GET /auth/oauth2/google/callback con error de Google -> 302 con ?error=")
         void googleCallback_error_redirects() throws Exception {
+                when(googleAuthService.stateValido("state-1", "state-1")).thenReturn(true);
                 when(googleAuthService.callback(any()))
                                 .thenThrow(new mx.ferreteria.api.common.error.ValidacionException(
                                                 mx.ferreteria.api.common.i18n.ErrorCode.OAUTH_FALLIDO));
 
                 mvc.perform(get("/api/v1/auth/oauth2/google/callback")
-                                .queryParam("code", "mala"))
+                                .queryParam("code", "mala")
+                                .queryParam("state", "state-1")
+                                .queryParam("error", "access_denied")
+                                .cookie(new jakarta.servlet.http.Cookie("google_oauth_state", "state-1")))
                                 .andExpect(status().isFound())
                                 .andExpect(header().string("Location",
                                                 "http://localhost:5173/auth/callback?error=OAUTH_FALLIDO"));

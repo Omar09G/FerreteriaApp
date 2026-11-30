@@ -30,6 +30,7 @@ ECC/
 PLAN_APP_MOVIL.md
 PLAN_CODIGO_BARRAS.md
 .agents/
+/agent/skills/
 SKILL.md
 skills-lock.json
 .vscode/

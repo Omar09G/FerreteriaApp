@@ -85,14 +85,26 @@ variable "storage_size" {
 variable "pgbouncer_replicas" {
   type    = number
   default = 2
+  validation {
+    condition     = var.pgbouncer_replicas >= 1 && var.pgbouncer_replicas <= 4
+    error_message = "pgbouncer_replicas debe estar entre 1 y 4 para respetar el presupuesto de conexiones PostgreSQL."
+  }
 }
 variable "pgbouncer_hpa_min" {
   type    = number
   default = 2
+  validation {
+    condition     = var.pgbouncer_hpa_min >= 1 && var.pgbouncer_hpa_min <= 4
+    error_message = "pgbouncer_hpa_min debe estar entre 1 y 4 para respetar el presupuesto de conexiones PostgreSQL."
+  }
 }
 variable "pgbouncer_hpa_max" {
   type    = number
-  default = 6
+  default = 4
+  validation {
+    condition     = var.pgbouncer_hpa_max >= 1 && var.pgbouncer_hpa_max <= 4
+    error_message = "pgbouncer_hpa_max debe estar entre 1 y 4 para respetar el presupuesto de conexiones PostgreSQL."
+  }
 }
 variable "pgbouncer_hpa_cpu_target" {
   type    = number
@@ -101,9 +113,9 @@ variable "pgbouncer_hpa_cpu_target" {
 
 # ---- Migración inicial ----
 variable "load_demo_data" {
-  description = "Incluir 05_dummy.sql (solo para ambientes demo)"
+  description = "Incluir 05_dummy.sql (solo para ambientes demo; desactivado por defecto)"
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "run_migration" {

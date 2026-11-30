@@ -3,6 +3,7 @@ package mx.ferreteria.api.seg.api;
 import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -18,6 +19,7 @@ import jakarta.validation.Valid;
 import org.springframework.security.web.csrf.CsrfToken;
 
 import mx.ferreteria.api.common.security.UserPrincipal;
+import mx.ferreteria.api.common.security.AuthCookieProperties;
 import mx.ferreteria.api.common.web.RateLimited;
 import mx.ferreteria.api.common.security.GoogleAuthProperties;
 import mx.ferreteria.api.seg.dto.AuthDtos.ChangePasswordRequest;
@@ -53,11 +55,14 @@ import mx.ferreteria.api.seg.service.RequestMeta;
 public class AuthController {
 
     private static final String SET_COOKIE = "Set-Cookie";
+    private static final String GOOGLE_STATE_COOKIE = "google_oauth_state";
+    private static final String GOOGLE_CALLBACK_PATH = "/api/v1/auth/oauth2/google/callback";
 
     private final AuthService authService;
     private final OtpService otpService;
     private final GoogleAuthService googleAuthService;
     private final GoogleAuthProperties googleProps;
+    private final AuthCookieProperties cookieProps;
 
     /**
      * Primera fase (password): valida credenciales y devuelve un desafío OTP.
@@ -122,14 +127,18 @@ public class AuthController {
     }
 
     /**
-     * Inicia el login con Google: el frontend redirige el browser a esta URL.
+     * Inicia el login con Google y vincula el state aleatorio a una cookie
+     * HttpOnly temporal antes de que el browser salga hacia el proveedor.
      */
     @GetMapping("/oauth2/google")
     @RateLimited("auth")
-    @ApiResponse(responseCode = "200", description = "URL de autorización de Google")
-    public ResponseEntity<GoogleInitResponse> googleInit(
-            @org.springframework.web.bind.annotation.RequestParam(required = false) String state) {
-        return ResponseEntity.ok(new GoogleInitResponse(googleAuthService.urlAutorizacion(state)));
+    @ApiResponse(responseCode = "200", description = "URL de autorización y cookie temporal de state")
+    public ResponseEntity<GoogleInitResponse> googleInit() {
+        GoogleAuthService.SolicitudAutorizacion solicitud = googleAuthService.iniciarAutorizacion();
+        return ResponseEntity.ok()
+                .header(SET_COOKIE, crearCookieState(solicitud.state()).toString())
+                .header("Cache-Control", "no-store")
+                .body(new GoogleInitResponse(solicitud.url()));
     }
 
     /**
@@ -141,13 +150,20 @@ public class AuthController {
     @ApiResponse(responseCode = "302", description = "Redirect al frontend con ?challengeId= o ?error=")
     public ResponseEntity<Void> googleCallback(
             @org.springframework.web.bind.annotation.RequestParam(required = false) String code,
-            @org.springframework.web.bind.annotation.RequestParam(required = false) String error) {
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String error,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String state,
+            @org.springframework.web.bind.annotation.CookieValue(name = GOOGLE_STATE_COOKIE, required = false)
+                    String stateCookie) {
         String base = googleProps.frontendCallbackUrl() == null
                 || googleProps.frontendCallbackUrl().isBlank()
                         ? "http://localhost:5173/auth/callback"
                         : googleProps.frontendCallbackUrl();
         String destino;
         try {
+            if (!googleAuthService.stateValido(stateCookie, state)) {
+                throw new mx.ferreteria.api.common.error.ValidacionException(
+                        mx.ferreteria.api.common.i18n.ErrorCode.OAUTH_FALLIDO);
+            }
             if (error != null && !error.isBlank()) {
                 throw new mx.ferreteria.api.common.error.ValidacionException(
                         mx.ferreteria.api.common.i18n.ErrorCode.OAUTH_FALLIDO);
@@ -159,6 +175,28 @@ public class AuthController {
         }
         return ResponseEntity.status(HttpStatus.FOUND)
                 .header("Location", destino)
+                .header(SET_COOKIE, limpiarCookieState().toString())
+                .header("Cache-Control", "no-store")
+                .build();
+    }
+
+    private ResponseCookie crearCookieState(String state) {
+        return ResponseCookie.from(GOOGLE_STATE_COOKIE, state)
+                .httpOnly(true)
+                .secure(cookieProps.secure())
+                .path(GOOGLE_CALLBACK_PATH)
+                .maxAge(java.time.Duration.ofMinutes(5))
+                .sameSite("Lax")
+                .build();
+    }
+
+    private ResponseCookie limpiarCookieState() {
+        return ResponseCookie.from(GOOGLE_STATE_COOKIE, "")
+                .httpOnly(true)
+                .secure(cookieProps.secure())
+                .path(GOOGLE_CALLBACK_PATH)
+                .maxAge(java.time.Duration.ZERO)
+                .sameSite("Lax")
                 .build();
     }
 

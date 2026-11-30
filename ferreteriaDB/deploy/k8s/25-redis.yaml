@@ -81,7 +81,7 @@ spec:
       port: 6379
       targetPort: 6379
 ---
-# Zero-trust: solo pods del namespace (el backend) llegan a Redis.
+# Zero-trust: solo pods del backend llegan a Redis.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -93,7 +93,8 @@ spec:
   policyTypes: ["Ingress"]
   ingress:
     - from:
-        - podSelector: {}
+        - podSelector:
+            matchLabels: { app: ferreteria-backend }
       ports:
         - protocol: TCP
           port: 6379

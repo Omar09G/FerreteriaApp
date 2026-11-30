@@ -114,6 +114,17 @@ class FlociFotoStorageServiceTest {
     }
 
     @Test
+    @DisplayName("contenido que no se decodifica como imagen se rechaza antes de publicar")
+    void imagenNoDecodificable_rechazadaSinS3() {
+        S3Client s3 = mock(S3Client.class);
+        assertThatThrownBy(() -> servicio(s3).subir("image/jpeg", "foto.jpg",
+                new ByteArrayInputStream(new byte[] { 1, 2, 3 }), 3))
+                .isInstanceOf(ValidacionException.class);
+        verify(s3, never()).headBucket(any(HeadBucketRequest.class));
+        verify(s3, never()).putObject(any(PutObjectRequest.class), any(RequestBody.class));
+    }
+
+    @Test
     @DisplayName("prod exige URL pública HTTPS igual que el impl MinIO")
     void prodExigeHttps() {
         S3Client s3 = mock(S3Client.class);

@@ -1,7 +1,7 @@
 # ============================================================================
 # 30-networkpolicy.yaml — Zero-trust de red para la capa de datos
-# Solo PgBouncer puede hablar con PostgreSQL; solo las apps del namespace
-# pueden hablar con PgBouncer.
+# Solo PgBouncer y el Job de migración pueden hablar con PostgreSQL; las apps
+# del namespace pueden hablar con PgBouncer.
 # ============================================================================
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -16,6 +16,8 @@ spec:
     - from:
         - podSelector:
             matchLabels: { app: pgbouncer }
+        - podSelector:
+            matchLabels: { app: db-init }
       ports:
         - protocol: TCP
           port: 5432

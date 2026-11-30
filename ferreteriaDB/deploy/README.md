@@ -68,8 +68,8 @@ kubectl apply -f 30-networkpolicy.yaml
 ```
 
 - **Vertical**: resources/PVC del StatefulSet.
-- **Horizontal**: HPA de PgBouncer 2→6 réplicas por CPU 70 % + PDB minAvailable=1.
-- **Red**: NetworkPolicies zero-trust (solo PgBouncer → PostgreSQL).
+- **Horizontal**: HPA de PgBouncer 2→4 réplicas por CPU 70 % + PDB minAvailable=1.
+- **Red**: NetworkPolicies zero-trust (PgBouncer y Job de migración → PostgreSQL).
 - HA completa con failover: migrar al operador CloudNativePG manteniendo el mismo modelo SQL.
 
 ## 3) Terraform
@@ -81,7 +81,8 @@ terraform init && terraform plan && terraform apply
 ```
 
 Variables clave: `pg_cpu_limit` / `pg_memory_limit` / `storage_size` (vertical),
-`pgbouncer_hpa_min/max/cpu_target` (horizontal), `load_demo_data=false` para producción.
+`pgbouncer_hpa_min/max/cpu_target` (horizontal; máximo inicial 4 para mantener
+el pool por debajo de `max_connections`), `load_demo_data=false` por defecto.
 Salidas: DSN JDBC vía PgBouncer listo para Spring Boot.
 
 > Nota: Terraform requiere binario `terraform` (o OpenTofu ≥1.6) instalado; los manifiestos
@@ -100,7 +101,7 @@ Salidas: DSN JDBC vía PgBouncer listo para Spring Boot.
   esquema vía job `40-migration-job.yaml`, deltas vía migraciones V*. Registrar
   `SHOW wal_level/archive_mode` y drill de restore en staging
 - [ ] Red: CNI con enforcement de NetworkPolicy (Calico/Cilium); probar
-  denegado pod→postgres:5432 y permitido pgbouncer→postgres
+  denegado pod no autorizado→postgres:5432 y permitido pgbouncer/db-init→postgres
 - [ ] Backups: pgBackRest/WAL-G sobre el volumen + prueba de restauración
 - [ ] Monitoreo: `postgres_exporter` + alertas sobre `pg_stat_statements`, replicación y autovacuum
 - [ ] Réplicas de lectura para reportes si el POS crece a varias sucursales

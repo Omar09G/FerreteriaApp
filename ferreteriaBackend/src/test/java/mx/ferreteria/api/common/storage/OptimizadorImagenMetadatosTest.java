@@ -207,7 +207,7 @@ class OptimizadorImagenMetadatosTest {
         assertThat(contiene(sucio, "Exif")).isTrue(); // el fixture sí trae metadatos
 
         OptimizadorImagen.ImagenOptimizada r =
-                OptimizadorImagen.optimizar(sucio, "image/jpeg", ".jpg");
+                OptimizadorImagen.optimizar(sucio);
 
         assertThat(contiene(r.datos(), "Exif")).isFalse();
         assertThat(contiene(r.datos(), "TESTCAM")).isFalse();
@@ -263,21 +263,17 @@ class OptimizadorImagenMetadatosTest {
     }
 
     @Test
-    @DisplayName("PNG con IDAT corrupto: lo que se guarda sale sin metadatos")
-    void pngCorrupto_sinMetadatos() throws Exception {
+    @DisplayName("PNG con IDAT corrupto se rechaza y no se publica")
+    void pngCorrupto_rechazado() throws Exception {
         byte[] sucio = pngConMetadatos();
         // Corrompe el primer IDAT (los datos, no la estructura)
         int idx = new String(sucio, StandardCharsets.US_ASCII).indexOf("IDAT");
         byte[] roto = sucio.clone();
         roto[idx + 8] ^= 0xFF;
 
-        OptimizadorImagen.ImagenOptimizada r =
-                OptimizadorImagen.optimizar(roto, "image/png", ".png");
-
-        // Vale ruta fail-open (sanitizado) o éxito (re-codificado):
-        // en ambas, sin texto sensible.
-        assertThat(contiene(r.datos(), "Juan Perez")).isFalse();
-        assertThat(r.datos()).hasSizeGreaterThan(0);
+        assertThatThrownBy(() -> OptimizadorImagen.optimizar(roto))
+                .isInstanceOf(ValidacionException.class)
+                .matches(e -> ((ValidacionException) e).errorCode() == ErrorCode.VALOR_INVALIDO);
     }
 
     @Test

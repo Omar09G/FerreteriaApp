@@ -7,6 +7,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Iterator;
+import java.util.concurrent.Semaphore;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
@@ -27,15 +28,13 @@ import mx.ferreteria.api.common.i18n.ErrorCode;
  * de varios MB a ~100-300 KB sin pérdida visible en miniaturas y detalle.
  * El JPEG progresivo además pinta por pasadas (carga percibida más rápida).
  * <p>
- * Reglas: solo reduce (nunca amplía); si el decodificador no reconoce los
- * bytes, se guardan <b>despojados de metadatos</b> en vez de 500 (fail-open
- * sanitizado; si ni el contenedor es parseable se guarda tal cual, pues sin
- * contenedor no hay metadato estructurado que filtrar); dimensiones absurdas
- * (&gt; 8000 px por lado, posible bomba de descompresión) se rechazan con 400.
+ * Reglas: solo reduce (nunca amplía); solo se aceptan imágenes que puedan
+ * decodificarse y re-codificarse; las dimensiones se consultan antes de
+ * decodificar y se limita tanto cada lado como el total de píxeles para evitar
+ * bombas de descompresión.
  * <p>
  * <b>Garantía de privacidad:</b> lo que se guarda nunca lleva metadatos
  * EXIF/XMP/IPTC (GPS, cámara, autor, fechas): la re-codificación los suelta
- * y la ruta fail-open los elimina por segmentos ({@link #despojarMetadatos})
  * antes de guardar. Así, si el storage se compromete, las fotos no exponen
  * ubicación ni datos del usuario.
  */
@@ -47,29 +46,35 @@ final class OptimizadorImagen {
     /** Calidad JPEG: punto dulce tamaño/calidad para fotos de catálogo. */
     static final float CALIDAD_JPEG = 0.82f;
 
-    /** Tope por lado contra bombas de descompresión (el peso ya lo acota 5 MB). */
+    /** Tope por lado antes de decodificar. */
     static final int LADO_MAXIMO_ABSOLUTO = 8000;
+
+    /** Límite total para acotar la memoria del raster decodificado. */
+    static final long PIXELES_MAXIMOS = 20_000_000L;
+
+    /** Evita que decodificaciones simultáneas agoten el heap del pod. */
+    static final Semaphore PERMISOS_DECODIFICACION = new Semaphore(2);
 
     private OptimizadorImagen() { }
 
     record ImagenOptimizada(byte[] datos, String contentType, String extension) { }
 
-    /**
-     * @param contentType content-type ya validado del upload (se conserva si no se puede optimizar)
-     * @param extension extensión canónica ya validada (se conserva si no se puede optimizar)
-     */
-    static ImagenOptimizada optimizar(byte[] original, String contentType, String extension) {
+    static ImagenOptimizada optimizar(byte[] original) {
+        if (!PERMISOS_DECODIFICACION.tryAcquire()) {
+            throw new ValidacionException(ErrorCode.SERVICIO_NO_DISPONIBLE);
+        }
+        try {
+            return optimizarConPermiso(original);
+        } finally {
+            PERMISOS_DECODIFICACION.release();
+        }
+    }
+
+    private static ImagenOptimizada optimizarConPermiso(byte[] original) {
         BufferedImage imagen;
         try {
-            imagen = ImageIO.read(new ByteArrayInputStream(original));
+            imagen = leerConLimites(original);
         } catch (IOException | IllegalArgumentException e) {
-            return new ImagenOptimizada(sanitizadoSeguro(original), contentType, extension);
-        }
-        if (imagen == null) {
-            return new ImagenOptimizada(sanitizadoSeguro(original), contentType, extension);
-        }
-        if (imagen.getWidth() > LADO_MAXIMO_ABSOLUTO
-                || imagen.getHeight() > LADO_MAXIMO_ABSOLUTO) {
             throw new ValidacionException(ErrorCode.VALOR_INVALIDO);
         }
         BufferedImage reducida = reducir(imagen);
@@ -77,29 +82,49 @@ final class OptimizadorImagen {
             return new ImagenOptimizada(escribirJpegProgresivo(reducida),
                     "image/jpeg", ".jpg");
         } catch (IOException e) {
-            return new ImagenOptimizada(sanitizadoSeguro(original), contentType, extension);
+            throw new ValidacionException(ErrorCode.SERVICIO_NO_DISPONIBLE);
         }
     }
 
-    /**
-     * Intenta {@link #despojarMetadatos}; si el contenedor ni siquiera es
-     * parseable devuelve el original (fail-open histórico: sin contenedor no
-     * hay metadato estructurado EXIF/XMP/IPTC que filtrar).
-     */
-    private static byte[] sanitizadoSeguro(byte[] original) {
-        try {
-            return despojarMetadatos(original);
-        } catch (ValidacionException e) {
-            return original;
+    private static BufferedImage leerConLimites(byte[] original) throws IOException {
+        if (original == null || original.length == 0) {
+            throw new ValidacionException(ErrorCode.VALOR_INVALIDO);
+        }
+        try (ImageInputStream entrada = ImageIO.createImageInputStream(new ByteArrayInputStream(original))) {
+            if (entrada == null) {
+                throw new ValidacionException(ErrorCode.VALOR_INVALIDO);
+            }
+            Iterator<ImageReader> lectores = ImageIO.getImageReaders(entrada);
+            if (!lectores.hasNext()) {
+                throw new ValidacionException(ErrorCode.VALOR_INVALIDO);
+            }
+            ImageReader lector = lectores.next();
+            try {
+                lector.setInput(entrada, true, true);
+                int ancho = lector.getWidth(0);
+                int alto = lector.getHeight(0);
+                if (ancho <= 0 || alto <= 0
+                        || ancho > LADO_MAXIMO_ABSOLUTO || alto > LADO_MAXIMO_ABSOLUTO
+                        || (long) ancho * alto > PIXELES_MAXIMOS) {
+                    throw new ValidacionException(ErrorCode.VALOR_INVALIDO);
+                }
+                BufferedImage imagen = lector.read(0);
+                if (imagen == null) {
+                    throw new ValidacionException(ErrorCode.VALOR_INVALIDO);
+                }
+                return imagen;
+            } finally {
+                lector.dispose();
+            }
         }
     }
 
     /**
      * Elimina metadatos (EXIF con GPS, XMP, IPTC, perfiles, comentarios y
      * chunks de texto) conservando intactos los datos de imagen. Opera a
-     * nivel contenedor —no requiere decodificar píxeles— y por eso cubre la
-     * ruta fail-open de {@link #optimizar}: lo que no se pudo re-codificar se
-     * guarda al menos sanitizado.
+     * nivel contenedor —no requiere decodificar píxeles— para inspecciones y
+     * pruebas de sanitización; las subidas se guardan solo tras decodificar y
+     * re-codificar la imagen.
      * <p>
      * Si el contenedor ni siquiera es parseable, se rechaza con 400: no se
      * guarda lo que no se puede sanitizar.

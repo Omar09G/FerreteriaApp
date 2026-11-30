@@ -82,7 +82,7 @@ spec:
             - name: RESERVE_POOL_SIZE
               value: "10"
             - name: MAX_DB_CONNECTIONS
-              value: "120"
+              value: "60"
           ports:
             - containerPort: 6432
               name: bouncer
@@ -123,7 +123,7 @@ spec:
     kind: Deployment
     name: pgbouncer
   minReplicas: 2
-  maxReplicas: 4  # 4 * 50 (default_pool_size) = 200 < PG max_connections 300 (headroom 100)
+  maxReplicas: 4  # 4 * (50 pool + 10 reserva) = 240 < PG max_connections 300
   metrics:
     - type: Resource
       resource:
@@ -131,15 +131,6 @@ spec:
         target:
           type: Utilization
           averageUtilization: 70
-    # Conexiones activas como señal de carga real (via postgres_exporter)
-    # pgbouncer poola 50 conexiones por replica; si 80% están activas, escala.
-    - type: Pods
-      pods:
-        metric:
-          name: pgbouncer_pools_client_active_connections
-        target:
-          type: AverageValue
-          averageValue: "40"
   behavior:
     scaleUp:
       stabilizationWindowSeconds: 30

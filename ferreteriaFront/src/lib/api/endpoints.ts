@@ -43,10 +43,8 @@ export async function apiVerificarOtp(
 }
 
 /** URL de autorización de Google generada por el backend (redirect). */
-export async function apiGoogleInit(state?: string): Promise<GoogleInit> {
-	const { data } = await http.get<Envelope<GoogleInit>>("/auth/oauth2/google", {
-		params: state ? { state } : {},
-	});
+export async function apiGoogleInit(): Promise<GoogleInit> {
+	const { data } = await http.get<Envelope<GoogleInit>>("/auth/oauth2/google");
 	return data.data;
 }
 

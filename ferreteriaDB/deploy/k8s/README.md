@@ -37,7 +37,7 @@ Floci ni MinIO: `MINIO_ENDPOINT`, `MINIO_PUBLIC_URL`, `MINIO_ACCESS_KEY` y
 | Tipo | Dónde | Cómo |
 |------|-------|------|
 | **Vertical (PostgreSQL)** | `10-postgres.yaml` → resources + storage | sube cpu/memory limits y el PVC (storageClassName premium para NVMe) |
-| **Horizontal (acceso)** | `20-pgbouncer.yaml` → HPA | 2–6 réplicas automáticas por CPU 70%; más réplicas = más clientes concurrentes |
+| **Horizontal (acceso)** | `20-pgbouncer.yaml` → HPA | 2–4 réplicas automáticas por CPU 70%; más réplicas = más clientes concurrentes |
 | **Horizontal (lecturas)** | réplicas streaming | usar operador CloudNativePG (`cnpg`) para cluster HA con failover; apuntar reportes al servicio `-ro` |
 
 ## Producción

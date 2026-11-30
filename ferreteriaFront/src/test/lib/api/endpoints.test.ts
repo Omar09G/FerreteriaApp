@@ -88,6 +88,7 @@ describe("endpoints: auth", () => {
       data: { success: true, data: init },
     });
     await expect(apiGoogleInit()).resolves.toEqual(init);
+    expect(mock.get).toHaveBeenCalledWith("/auth/oauth2/google");
   });
 
   it("apiRefresh hace POST /auth/refresh con body vacío (cookie HttpOnly)", async () => {

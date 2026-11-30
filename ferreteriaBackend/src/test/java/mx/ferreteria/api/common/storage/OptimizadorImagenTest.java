@@ -7,6 +7,8 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.zip.CRC32;
 
 import javax.imageio.ImageIO;
 
@@ -36,13 +38,36 @@ class OptimizadorImagenTest {
         }
     }
 
+    private static byte[] pngConDimensiones(int ancho, int alto) {
+        byte[] png = new byte[33];
+        byte[] firma = { (byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10 };
+        System.arraycopy(firma, 0, png, 0, firma.length);
+        escribirInt(png, 8, 13);
+        System.arraycopy("IHDR".getBytes(StandardCharsets.US_ASCII), 0, png, 12, 4);
+        escribirInt(png, 16, ancho);
+        escribirInt(png, 20, alto);
+        png[24] = 8;
+        png[25] = 2;
+        CRC32 crc = new CRC32();
+        crc.update(png, 12, 17);
+        escribirInt(png, 29, (int) crc.getValue());
+        return png;
+    }
+
+    private static void escribirInt(byte[] destino, int offset, int valor) {
+        destino[offset] = (byte) (valor >>> 24);
+        destino[offset + 1] = (byte) (valor >>> 16);
+        destino[offset + 2] = (byte) (valor >>> 8);
+        destino[offset + 3] = (byte) valor;
+    }
+
     @Test
     @DisplayName("foto grande se reduce al lado máximo y sale como JPEG progresivo")
     void grandeSeReduceAJpeg() throws Exception {
         byte[] original = imagen("png", 2000, 1000, false);
 
         OptimizadorImagen.ImagenOptimizada r =
-                OptimizadorImagen.optimizar(original, "image/png", ".png");
+                OptimizadorImagen.optimizar(original);
 
         assertThat(r.contentType()).isEqualTo("image/jpeg");
         assertThat(r.extension()).isEqualTo(".jpg");
@@ -61,23 +86,20 @@ class OptimizadorImagenTest {
         byte[] original = imagen("png", 100, 100, true);
 
         OptimizadorImagen.ImagenOptimizada r =
-                OptimizadorImagen.optimizar(original, "image/png", ".png");
+                OptimizadorImagen.optimizar(original);
 
         assertThat(r.contentType()).isEqualTo("image/jpeg");
         assertThat(OptimizadorImagen.dimensiones(r.datos())).containsExactly(100, 100);
     }
 
     @Test
-    @DisplayName("bytes corruptos se devuelven tal cual (fail-open, no 500)")
-    void corruptosFailOpen() {
+    @DisplayName("bytes que no son una imagen válida se rechazan")
+    void corruptosRechazados() {
         byte[] basura = { 0x01, 0x02, 0x03, 0x04 };
 
-        OptimizadorImagen.ImagenOptimizada r =
-                OptimizadorImagen.optimizar(basura, "image/jpeg", ".jpg");
-
-        assertThat(r.datos()).isSameAs(basura);
-        assertThat(r.contentType()).isEqualTo("image/jpeg");
-        assertThat(r.extension()).isEqualTo(".jpg");
+        assertThatThrownBy(() -> OptimizadorImagen.optimizar(basura))
+                .isInstanceOf(ValidacionException.class)
+                .matches(e -> ((ValidacionException) e).errorCode() == ErrorCode.VALOR_INVALIDO);
     }
 
     @Test
@@ -85,8 +107,34 @@ class OptimizadorImagenTest {
     void dimensionesAbsurdasSeRechazan() throws Exception {
         byte[] enorme = imagen("png", 8001, 10, false);
 
-        assertThatThrownBy(() -> OptimizadorImagen.optimizar(enorme, "image/png", ".png"))
+        assertThatThrownBy(() -> OptimizadorImagen.optimizar(enorme))
                 .isInstanceOf(ValidacionException.class)
                 .matches(e -> ((ValidacionException) e).errorCode() == ErrorCode.VALOR_INVALIDO);
+    }
+
+    @Test
+    @DisplayName("más de 20 millones de píxeles se rechazan antes del decode")
+    void demasiadosPixelesSeRechazanAntesDeDecodificar() throws Exception {
+        byte[] enorme = pngConDimensiones(5000, 5000);
+
+        assertThat(OptimizadorImagen.dimensiones(enorme)).containsExactly(5000, 5000);
+        assertThatThrownBy(() -> OptimizadorImagen.optimizar(enorme))
+                .isInstanceOf(ValidacionException.class)
+                .matches(e -> ((ValidacionException) e).errorCode() == ErrorCode.VALOR_INVALIDO);
+    }
+
+    @Test
+    @DisplayName("si el límite concurrente está ocupado, la imagen no se decodifica")
+    void limiteConcurrente_rechazaCargaAdicional() throws Exception {
+        byte[] imagen = imagen("png", 10, 10, false);
+        OptimizadorImagen.PERMISOS_DECODIFICACION.acquire(2);
+        try {
+            assertThatThrownBy(() -> OptimizadorImagen.optimizar(imagen))
+                    .isInstanceOf(ValidacionException.class)
+                    .matches(e -> ((ValidacionException) e).errorCode()
+                            == ErrorCode.SERVICIO_NO_DISPONIBLE);
+        } finally {
+            OptimizadorImagen.PERMISOS_DECODIFICACION.release(2);
+        }
     }
 }
