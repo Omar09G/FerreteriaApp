@@ -88,6 +88,27 @@ public class NotificacionJobService {
                 fecha.toEpochDay());
     }
 
+    /**
+     * Job del informe semanal de productos sin movimiento: un registro por
+     * día (ref_id = epoch day). Idempotente como los demás informes.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public NotificacionJob crearProductosSinMov(java.time.LocalDate fecha) {
+        return crear(NotificacionJob.TIPO_PRODUCTOS_SIN_MOV, NotificacionJob.REF_SINMOV,
+                fecha.toEpochDay());
+    }
+
+    /**
+     * Job del resumen semanal comercial: un registro por semana
+     * (ref_id = epoch day del lunes del rango). Idempotente: reenvíos de la
+     * misma semana actualizan el mismo registro.
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public NotificacionJob crearResumenSemanal(java.time.LocalDate lunes) {
+        return crear(NotificacionJob.TIPO_RESUMEN_SEMANAL, NotificacionJob.REF_SEMANA,
+                lunes.toEpochDay());
+    }
+
     private NotificacionJob crear(String tipo, String refTipo, Long refId) {
         Optional<NotificacionJob> existente = repo.findByTipoAndRefId(tipo, refId);
         if (existente.isPresent()) {

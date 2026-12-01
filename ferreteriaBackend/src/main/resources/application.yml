@@ -215,6 +215,18 @@ app:
     turno-cron: ${TURNO_CRON:0 0 21 * * *}
     turno-zona: ${TURNO_ZONA:America/Mexico_City}
     turno-job-enabled: ${TURNO_JOB_ENABLED:true}
+    # Productos sin movimiento (resumen + Excel) lunes 09:25, a GERENTES y
+    # ADMINISTRADORES. Activo salvo apagado explícito; requiere
+    # app.notif.enabled=true (APP_NOTIF_ENABLED).
+    sinmov-cron: ${SINMOV_CRON:0 25 9 * * 1}
+    sinmov-zona: ${SINMOV_ZONA:America/Mexico_City}
+    sinmov-job-enabled: ${SINMOV_JOB_ENABLED:true}
+    # Resumen semanal comercial (KPIs + rankings) viernes 18:00 (lunes–viernes),
+    # a GERENTES y ADMINISTRADORES. Activo salvo apagado explícito; requiere
+    # app.notif.enabled=true (APP_NOTIF_ENABLED).
+    semana-cron: ${SEMANA_CRON:0 0 18 * * 5}
+    semana-zona: ${SEMANA_ZONA:America/Mexico_City}
+    semana-job-enabled: ${SEMANA_JOB_ENABLED:true}
   # Rate limit bucket4j por controller (PLAN M7)
   rate-limit:
     enabled: ${RATE_LIMIT_ENABLED:true}

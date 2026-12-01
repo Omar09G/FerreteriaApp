@@ -8,7 +8,12 @@ import Swal from "sweetalert2";
 
 import ProductosSinMovimientoPage from "@/features/reportes/ProductosSinMovimientoPage";
 import { ToastProvider } from "@/components/ui/Toast";
-import { apiProductosSinMovimiento } from "@/lib/api/reportes";
+import {
+	apiEnviarProductosSinMovInforme,
+	apiEstadoProductosSinMovInforme,
+	apiProductosSinMovimiento,
+} from "@/lib/api/reportes";
+import { useAuthStore } from "@/store/auth";
 
 vi.mock("sweetalert2", () => ({
 	default: { fire: vi.fn(), showLoading: vi.fn(), close: vi.fn() },
@@ -39,6 +44,8 @@ vi.mock("@/lib/api/reportes", () => ({
 			prioridadPromocion: "ALTA",
 		},
 	]),
+	apiEnviarProductosSinMovInforme: vi.fn(),
+	apiEstadoProductosSinMovInforme: vi.fn(),
 }));
 
 function renderPage() {
@@ -55,8 +62,20 @@ function renderPage() {
 	return render(<ProductosSinMovimientoPage />, { wrapper });
 }
 
+function comoAdmin() {
+	useAuthStore.setState({
+		autenticado: true,
+		usuario: { roles: ["ADMINISTRADOR"] } as never,
+	});
+}
+
+function comoSinRol() {
+	useAuthStore.setState({ autenticado: false, usuario: null });
+}
+
 afterEach(() => {
 	vi.clearAllMocks();
+	comoSinRol();
 });
 
 describe("ProductosSinMovimientoPage (smoke)", () => {
@@ -116,5 +135,81 @@ describe("ProductosSinMovimientoPage (profundización)", () => {
 		expect(
 			screen.getByRole("link", { name: /ver reportes/i }),
 		).toHaveAttribute("href", "/reportes");
+	});
+});
+
+describe("ProductosSinMovimientoPage (envío manual)", () => {
+	it("oculta el botón sin rol GERENTE/ADMINISTRADOR", async () => {
+		comoSinRol();
+		renderPage();
+		await screen.findByText("Tornillo 1/4");
+		expect(
+			screen.queryByRole("button", { name: /enviar informe/i }),
+		).not.toBeInTheDocument();
+	});
+
+	it("envía directo cuando hoy aún no se envió", async () => {
+		const user = userEvent.setup();
+		comoAdmin();
+		vi.mocked(apiEstadoProductosSinMovInforme).mockResolvedValueOnce({
+			fecha: "2026-10-05",
+			yaEnviado: false,
+			estado: null,
+			enviadoEn: null,
+		});
+		vi.mocked(apiEnviarProductosSinMovInforme).mockResolvedValueOnce({
+			fecha: "2026-10-05",
+			destinatarios: 2,
+			emailsEnviados: 2,
+			whatsappsEnviados: 1,
+			productos: 15,
+			dineroDetenido: 12345.67,
+		});
+		renderPage();
+		await screen.findByText("Tornillo 1/4");
+		await user.click(screen.getByRole("button", { name: /enviar informe/i }));
+		await waitFor(() => {
+			expect(apiEstadoProductosSinMovInforme).toHaveBeenCalledOnce();
+			expect(apiEnviarProductosSinMovInforme).toHaveBeenCalledOnce();
+		});
+		await waitFor(() =>
+			expect(vi.mocked(Swal.fire)).toHaveBeenCalledWith(
+				expect.objectContaining({
+					text: expect.stringContaining("Informe enviado a 2 destinatarios"),
+				}),
+			),
+		);
+	});
+
+	it("avisa si ya se envió y reenvía solo al confirmar", async () => {
+		const user = userEvent.setup();
+		comoAdmin();
+		vi.mocked(apiEstadoProductosSinMovInforme).mockResolvedValueOnce({
+			fecha: "2026-10-05",
+			yaEnviado: true,
+			estado: "ENVIADA",
+			enviadoEn: "2026-10-05T09:25:00Z",
+		});
+		vi.mocked(apiEnviarProductosSinMovInforme).mockResolvedValueOnce({
+			fecha: "2026-10-05",
+			destinatarios: 1,
+			emailsEnviados: 1,
+			whatsappsEnviados: 0,
+			productos: 5,
+			dineroDetenido: 100,
+		});
+		renderPage();
+		await screen.findByText("Tornillo 1/4");
+		await user.click(screen.getByRole("button", { name: /enviar informe/i }));
+		expect(
+			await screen.findByText("Informe ya enviado"),
+		).toBeInTheDocument();
+		expect(apiEnviarProductosSinMovInforme).not.toHaveBeenCalled();
+		await user.click(
+			screen.getByRole("button", { name: /sí, reenviar/i }),
+		);
+		await waitFor(() =>
+			expect(apiEnviarProductosSinMovInforme).toHaveBeenCalledOnce(),
+		);
 	});
 });

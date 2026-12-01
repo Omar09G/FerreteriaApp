@@ -14,6 +14,10 @@ import type {
   PageEnvelope,
   ProductosSinMovimiento,
   ResumenDashboard,
+  ResumenSemanalInformeEnvio,
+  ResumenSemanalInformeEstado,
+  SinMovInformeEnvio,
+  SinMovInformeEstado,
   StockBajoInformeEnvio,
   StockBajoInformeEstado,
   TopProducto,
@@ -78,6 +82,47 @@ export async function apiEnviarStockBajoInforme(): Promise<StockBajoInformeEnvio
 export async function apiEstadoStockBajoInforme(): Promise<StockBajoInformeEstado> {
   const { data } = await http.get<Envelope<StockBajoInformeEstado>>(
     "/reportes/stock-bajo/informe/estado",
+  );
+  return data.data;
+}
+
+/** Envío manual del informe semanal de productos sin movimiento. */
+export async function apiEnviarProductosSinMovInforme(): Promise<SinMovInformeEnvio> {
+  const { data } = await http.post<Envelope<SinMovInformeEnvio>>(
+    "/reportes/productos-sin-movimiento/informe",
+    {},
+  );
+  return data.data;
+}
+
+/** Estado del informe de productos sin movimiento de hoy. */
+export async function apiEstadoProductosSinMovInforme(): Promise<SinMovInformeEstado> {
+  const { data } = await http.get<Envelope<SinMovInformeEstado>>(
+    "/reportes/productos-sin-movimiento/informe/estado",
+  );
+  return data.data;
+}
+
+/** Envío manual del resumen semanal comercial (rango opcional ISO). */
+export async function apiEnviarResumenSemanalInforme(rango?: {
+  fechaInicio?: string;
+  fechaFin?: string;
+}): Promise<ResumenSemanalInformeEnvio> {
+  const params: Record<string, string> = {};
+  if (rango?.fechaInicio) params.fechaInicio = rango.fechaInicio;
+  if (rango?.fechaFin) params.fechaFin = rango.fechaFin;
+  const { data } = await http.post<Envelope<ResumenSemanalInformeEnvio>>(
+    "/reportes/resumen-semanal/informe",
+    {},
+    Object.keys(params).length ? { params } : undefined,
+  );
+  return data.data;
+}
+
+/** Estado del resumen semanal de la semana en curso. */
+export async function apiEstadoResumenSemanalInforme(): Promise<ResumenSemanalInformeEstado> {
+  const { data } = await http.get<Envelope<ResumenSemanalInformeEstado>>(
+    "/reportes/resumen-semanal/informe/estado",
   );
   return data.data;
 }

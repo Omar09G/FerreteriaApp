@@ -37,6 +37,8 @@ public class NotificacionBandeja {
     public static final String TIPO_RENTAS = "RENTAS";
     public static final String TIPO_STOCK_BAJO = "STOCK_BAJO";
     public static final String TIPO_TURNO_ABIERTO = "TURNO_ABIERTO";
+    public static final String TIPO_PRODUCTOS_SIN_MOV = "PRODUCTOS_SIN_MOV";
+    public static final String TIPO_RESUMEN_SEMANAL = "RESUMEN_SEMANAL";
     public static final String TIPO_VENTA_CANCELADA = "VENTA_CANCELADA";
     public static final String TIPO_COMPRA_CREADA = "COMPRA_CREADA";
     public static final String TIPO_TURNO_APERTURA = "TURNO_APERTURA";
@@ -52,6 +54,8 @@ public class NotificacionBandeja {
     public static final String REF_RENTAS = "RENTAS";
     public static final String REF_STOCK = "STOCK";
     public static final String REF_TURNO = "TURNO";
+    public static final String REF_SINMOV = "SINMOV";
+    public static final String REF_SEMANA = "SEMANA";
     public static final String REF_COMPRA = "COMPRA";
     public static final String REF_CORTE = "CORTE";
     public static final String REF_CHAT = "CHAT";

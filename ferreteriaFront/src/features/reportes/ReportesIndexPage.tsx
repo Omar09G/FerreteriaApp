@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
 	CalendarClock,
@@ -5,14 +6,26 @@ import {
 	Clock3,
 	LayoutDashboard,
 	Medal,
+	Send,
 	ShoppingCart,
 	Truck,
 	Users,
 	UserCheck,
 } from "lucide-react";
 
+import { esApiError } from "@/lib/api/client";
+import {
+	apiEnviarResumenSemanalInforme,
+	apiEstadoResumenSemanalInforme,
+} from "@/lib/api/reportes";
+import type { ResumenSemanalInformeEstado } from "@/lib/api/types";
+import { formatoFechaHora } from "@/lib/format";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useToast } from "@/components/ui/Toast";
+import { useTieneRol } from "@/store/auth";
 
 const ENTRADAS = [
 	{
@@ -85,6 +98,55 @@ const ENTRADAS = [
 
 export default function ReportesIndexPage() {
 	useDocumentTitle("Reportes");
+	const {
+		error: mostrarError,
+		success: mostrarExito,
+		loading: mostrarCarga,
+	} = useToast();
+	const puedeEnviar = useTieneRol(["ADMINISTRADOR", "GERENTE"]);
+	const [enviando, setEnviando] = useState(false);
+	const [confirmarReenvio, setConfirmarReenvio] =
+		useState<ResumenSemanalInformeEstado | null>(null);
+
+	// Un solo toast de carga por flujo (ver StockPage).
+	async function enviarResumen() {
+		if (enviando) return;
+		setEnviando(true);
+		const cerrarCarga = mostrarCarga("Verificando resumen…");
+		try {
+			const estado = await apiEstadoResumenSemanalInforme();
+			cerrarCarga();
+			if (estado.yaEnviado) {
+				setConfirmarReenvio(estado);
+				return;
+			}
+			await ejecutarEnvio();
+		} catch (e) {
+			cerrarCarga();
+			mostrarError(esApiError(e) ? e.mensajeParaUsuario() : String(e));
+		} finally {
+			setEnviando(false);
+		}
+	}
+
+	async function ejecutarEnvio() {
+		if (enviando) return;
+		setEnviando(true);
+		const cerrarCarga = mostrarCarga("Enviando resumen…");
+		try {
+			const r = await apiEnviarResumenSemanalInforme();
+			setConfirmarReenvio(null);
+			mostrarExito(
+				`Resumen semanal enviado a ${r.destinatarios} destinatarios (${r.emailsEnviados} correos, ${r.whatsappsEnviados} WhatsApp): ${r.topProductos} productos, ${r.mejoresVendedores} vendedores.`,
+			);
+		} catch (e) {
+			mostrarError(esApiError(e) ? e.mensajeParaUsuario() : String(e));
+		} finally {
+			cerrarCarga();
+			setEnviando(false);
+		}
+	}
+
 	return (
 		<div className="space-y-6">
 			<header>
@@ -113,6 +175,46 @@ export default function ReportesIndexPage() {
 					</Link>
 				))}
 			</div>
+			{puedeEnviar && (
+				<Card
+					titulo="Resumen semanal comercial"
+					actions={
+						<Button
+							variant="primary"
+							size="sm"
+							disabled={enviando}
+							onClick={enviarResumen}
+						>
+							<Send className="h-4 w-4" aria-hidden />
+							{enviando ? "Enviando…" : "Enviar resumen"}
+						</Button>
+					}
+				>
+					<p className="text-sm text-muted">
+						Informe de la semana en curso (KPIs de ventas, top productos y
+						mejores vendedores) por correo y WhatsApp a gerentes y
+						administradores. Se envía solo los viernes a las 18:00.
+					</p>
+				</Card>
+			)}
+			<ConfirmDialog
+				open={confirmarReenvio !== null}
+				title="Resumen ya enviado"
+				confirmLabel="Sí, reenviar"
+				tone="primary"
+				busy={enviando}
+				onCancel={() => !enviando && setConfirmarReenvio(null)}
+				onConfirm={ejecutarEnvio}
+			>
+				<p className="text-sm text-ink">
+					El resumen semanal del {confirmarReenvio?.inicio ?? ""} al{" "}
+					{confirmarReenvio?.fin ?? ""} ya se envió
+					{confirmarReenvio?.enviadoEn
+						? ` el ${formatoFechaHora(confirmarReenvio.enviadoEn)}`
+						: ""}
+					. ¿Desea enviarlo nuevamente por correo y WhatsApp?
+				</p>
+			</ConfirmDialog>
 		</div>
 	);
 }

@@ -77,6 +77,115 @@ public class EmailNotificacionSender {
                 DatosSensibles.enmascararEmail(to), totalProductos, agotados);
     }
 
+    /**
+     * Informe semanal de productos sin movimiento: resumen en el cuerpo +
+     * Excel con el detalle (dinero detenido en estante).
+     */
+    public void sendProductosSinMov(String to, java.time.LocalDate fecha, int totalProductos,
+            java.math.BigDecimal dineroDetenido, byte[] xlsx, String nombreArchivo) {
+        String titulo = "Productos sin movimiento al " + fechaCorta(fecha);
+        String intro = "Inventario que no rota: capital parado en el estante. "
+                + "El detalle completo va en el Excel adjunto; planifique promociones o "
+                + "reorden desde <strong>Reportes → Inventario sin movimiento</strong>.";
+        String detalle = EmailPlantilla.detalles(
+                EmailPlantilla.fila("Productos sin movimiento", String.valueOf(totalProductos))
+                        + EmailPlantilla.fila("Dinero detenido en estante",
+                                moneda(dineroDetenido)));
+        String plano = "Hola,\n\nProductos sin movimiento al " + fechaCorta(fecha) + ".\n\n"
+                + "Productos: " + totalProductos + "\n"
+                + "Dinero detenido: " + moneda(dineroDetenido) + "\n\n"
+                + "Detalle en el Excel adjunto.\n\n— " + EmailPlantilla.MARCA;
+        enviarConAdjunto(to, "Sin movimiento — " + totalProductos + " productos ($"
+                + moneda(dineroDetenido) + " detenidos)", plano,
+                EmailPlantilla.documento(titulo, intro, detalle,
+                        "Si tiene alguna duda, contacte a su sucursal."),
+                xlsx, nombreArchivo,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        log.info("email productos-sin-mov enviado to={} productos={} dinero={}",
+                DatosSensibles.enmascararEmail(to), totalProductos, dineroDetenido);
+    }
+
+    /**
+     * Resumen semanal comercial: KPIs del periodo + top productos y mejores
+     * vendedores en tablas HTML (sin adjunto).
+     */
+    public void sendResumenSemanal(String to, java.time.LocalDate inicio,
+            java.time.LocalDate fin,
+            mx.ferreteria.api.ven.dto.ReportDtos.ResumenDashboardResponse resumen,
+            java.util.List<mx.ferreteria.api.ven.dto.ReportDtos.TopProductoResponse> top,
+            java.util.List<mx.ferreteria.api.ven.dto.ReportDtos.MejorVendedorResponse> vendedores) {
+        String titulo = "Resumen semanal — " + fechaCorta(inicio) + " al " + fechaCorta(fin);
+        String intro = "Cierre comercial de la semana: ventas, ticket promedio, utilidad "
+                + "y los rankings de productos y vendedores. Revise el detalle desde "
+                + "<strong>Reportes</strong>.";
+        StringBuilder bloque = new StringBuilder();
+        bloque.append(EmailPlantilla.detalles(
+                EmailPlantilla.fila("Ventas del periodo",
+                        moneda(resumen.ventasEnRango()))
+                        + EmailPlantilla.fila("Tickets",
+                                String.valueOf(resumen.ticketsEnRango() == null
+                                        ? 0 : resumen.ticketsEnRango()))
+                        + EmailPlantilla.fila("Ticket promedio",
+                                moneda(resumen.ticketPromedioEnRango()))
+                        + EmailPlantilla.fila("Saldo por cobrar",
+                                moneda(resumen.saldoPorCobrar()))
+                        + EmailPlantilla.fila("Cobranza vencida",
+                                moneda(resumen.cobranzaVencida()))));
+        if (!top.isEmpty()) {
+            bloque.append(seccionTabla("Top productos", false,
+                    new String[] { "Producto", "Unidades", "Ingreso" },
+                    filasTopProductos(top)));
+        }
+        if (!vendedores.isEmpty()) {
+            bloque.append(seccionTabla("Mejores vendedores", false,
+                    new String[] { "Vendedor", "Ventas", "Total" },
+                    filasMejoresVendedores(vendedores)));
+        }
+        String plano = "Hola,\n\nResumen semanal " + fechaCorta(inicio) + " al "
+                + fechaCorta(fin) + ".\n\n"
+                + "Ventas: " + moneda(resumen.ventasEnRango()) + "\n"
+                + "Tickets: " + (resumen.ticketsEnRango() == null ? 0 : resumen.ticketsEnRango())
+                + "\n"
+                + "Top producto: "
+                + (top.isEmpty() ? "—" : top.get(0).producto()) + "\n\n"
+                + "Revise el detalle en Reportes.\n\n— " + EmailPlantilla.MARCA;
+        enviarConAdjunto(to, "Resumen semanal — " + moneda(resumen.ventasEnRango())
+                + " en ventas", plano,
+                EmailPlantilla.documento(titulo, intro, bloque.toString(),
+                        "Si tiene alguna duda, contacte a su sucursal."),
+                null, null, null);
+        log.info("email resumen-semanal enviado to={} rango={}/{} ventas={}",
+                DatosSensibles.enmascararEmail(to), inicio, fin, resumen.ventasEnRango());
+    }
+
+    private static String filasTopProductos(
+            java.util.List<mx.ferreteria.api.ven.dto.ReportDtos.TopProductoResponse> top) {
+        StringBuilder sb = new StringBuilder();
+        top.stream().limit(MAX_FILAS_CORREO).forEach(t -> sb.append(
+                EmailPlantilla.filaTabla(
+                        t.producto() == null ? "—" : t.producto(),
+                        t.unidadesVendidas() == null ? "0" : t.unidadesVendidas().toPlainString(),
+                        moneda(t.ingresoTotal()), false)));
+        if (top.size() > MAX_FILAS_CORREO) {
+            sb.append(EmailPlantilla.filaResto(top.size() - MAX_FILAS_CORREO));
+        }
+        return sb.toString();
+    }
+
+    private static String filasMejoresVendedores(
+            java.util.List<mx.ferreteria.api.ven.dto.ReportDtos.MejorVendedorResponse> vendedores) {
+        StringBuilder sb = new StringBuilder();
+        vendedores.stream().limit(MAX_FILAS_CORREO).forEach(v -> sb.append(
+                EmailPlantilla.filaTabla(
+                        v.vendedor() == null ? "—" : v.vendedor(),
+                        v.numVentas() == null ? "0" : String.valueOf(v.numVentas()),
+                        moneda(v.totalVendido()), false)));
+        if (vendedores.size() > MAX_FILAS_CORREO) {
+            sb.append(EmailPlantilla.filaResto(vendedores.size() - MAX_FILAS_CORREO));
+        }
+        return sb.toString();
+    }
+
     private void enviarConAdjunto(String to, String asunto, String textoPlano, String html,
             byte[] adjunto, String nombreArchivo, String contentType) {
         try {

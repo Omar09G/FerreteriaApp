@@ -89,34 +89,47 @@ Mailpit (`MAIL_HOST:1025`); en prod configurar SMTP real y Evolution API
 | Rentas | 09:10 | vencidas + próximas a devolver ≤3 días (`GET /rentas`) | correo (detalle) + WhatsApp (resumen) |
 | Stock bajo | 09:15 | productos con stock ≤ mínimo (`GET /inventario?soloBajoStock=1`) | correo (resumen + Excel) + WhatsApp (totales) |
 | Turnos abiertos | 21:00 | turnos sin cerrar del día | correo (detalle) + WhatsApp (resumen) |
+| Productos sin movimiento | lunes 09:25 | sin ventas en el periodo del reporte (`GET /reportes/productos-sin-movimiento`) | correo (resumen + Excel) + WhatsApp (totales) |
+| Resumen semanal | viernes 18:00 | KPIs lun–vie + top 10 productos y mejores vendedores | correo (tablas HTML) + WhatsApp (total) |
 
-Todos van a GERENTES y ADMINISTRADORES, con auditoría en
-`notif.notificacion_jobs` (un registro por día por tipo) y la misma regla:
-**solo se notifica si hay registros** (sin registros se audita sin enviar).
+Los 5 diarios van a GERENTES y ADMINISTRADORES; los 2 semanales igual
+(destinatarios con correo; sin ninguno → 422 `SINMOV_SIN_DESTINATARIOS` /
+`RESUMEN_SIN_DESTINATARIOS`). Auditoría en `notif.notificacion_jobs`
+(un registro por día por tipo; semanal: uno por semana, `ref_id` = epoch day
+del lunes o de hoy) y la misma regla: **solo se notifica si hay registros**
+(sin registros se audita sin enviar).
 
 - Envío manual: botón "Enviar recordatorio"/"Avisar" en Compras → Cuentas por
   pagar, Ventas → Cobranza, Ventas → Rentas, Inventario → Existencias y Caja
   (`POST /api/v1/reportes/{cuentas-pagar,cobranza,rentas,stock-bajo,turnos}/informe`);
-  antes pregunta (`GET .../estado`) si hoy ya se envió y pide confirmación
-  para reenviar.
+  informes semanales: **Enviar informe** en Reportes → Inventario sin
+  movimiento (`POST /api/v1/reportes/productos-sin-movimiento/informe`) y
+  **Enviar resumen** en la tarjeta de Reportes
+  (`POST /api/v1/reportes/resumen-semanal/informe`, rango opcional ISO).
+  Antes pregunta (`GET .../estado`) si ya se envió y pide confirmación para
+  reenviar.
 - Requiere `APP_NOTIF_ENABLED=true`; cada JOB se apaga con
   `CUENTAS_PAGAR_JOB_ENABLED` / `COBRANZA_JOB_ENABLED` / `RENTAS_JOB_ENABLED` /
-  `STOCK_JOB_ENABLED` / `TURNO_JOB_ENABLED=false`.
+  `STOCK_JOB_ENABLED` / `TURNO_JOB_ENABLED` / `SINMOV_JOB_ENABLED` /
+  `SEMANA_JOB_ENABLED=false`. Crons/zona: `SINMOV_CRON`/`SINMOV_ZONA` y
+  `SEMANA_CRON`/`SEMANA_ZONA` (defaults `America/Mexico_City`).
 
 ## Tiempo real (SSE) + bandeja + chat
 
 - **Bandeja** (`notif.notificacion_bandeja`, V30): una fila por destinatario y
   evento, idempotente por `(usuario_id, tipo, ref_tipo, ref_id)`, retención 90
-  días (purga 03:00 `America/Mexico_City`). Tipos: los 8 jobs + `VENTA_CANCELADA`,
-  `COMPRA_CREADA`, `TURNO_APERTURA`, `CORTE_CAJA`, `NOMINA_CREADA`, `CHAT_MENSAJE`.
+  días (purga 03:00 `America/Mexico_City`). Tipos: los 10 jobs + `VENTA_CANCELADA`,
+  `COMPRA_CREADA`, `TURNO_APERTURA`, `CORTE_CAJA`, `NOMINA_CREADA`, `CHAT_MENSAJE`
+  (jobs = ticket/nómina + informe diario + 5 recordatorios + 2 semanales
+  `PRODUCTOS_SIN_MOV`/`RESUMEN_SEMANAL`, V41).
 - **Eventos de dominio** (publican dentro de la tx, hook `AFTER_COMMIT` con
   `fallbackExecution` + `REQUIRES_NEW` en `RealtimeBandejaListener`): venta
   creada/cancelada (`ven`), compra creada (`com`), turno abierto/cerrado
   (`fin`), nómina creada/pagada/lote (`rh`). Destinatarios: GERENTES +
   ADMINISTRADORES (`InformeDestinatarioRepository.findGerenteAdminIds`) + el
   usuario propio (vendedor, cajero apertura/cierre, empleado de la nómina).
-  Los 6 recordatorios publican a gerencia tras `marcarEnviada` (solo si hay
-  registros).
+  Los 8 informes (dashboard + 5 diarios + 2 semanales) publican a gerencia
+  tras `marcarEnviada` (solo si hay registros).
 - **SSE** (`RealtimePushService`, sin RabbitMQ): `GET /api/v1/notificaciones/stream`
   por usuario autenticado (el `usuarioId` sale del principal, nunca de params),
   latido cada 30 s, timeout 5 min (el front reconecta y reanuda desde el

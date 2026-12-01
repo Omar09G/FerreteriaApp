@@ -51,6 +51,8 @@ public enum ErrorCode {
     RENTAS_SIN_DESTINATARIOS("error.negocio.rentas-sin-destinatarios", HttpStatus.UNPROCESSABLE_ENTITY),
     STOCK_SIN_DESTINATARIOS("error.negocio.stock-sin-destinatarios", HttpStatus.UNPROCESSABLE_ENTITY),
     TURNO_SIN_DESTINATARIOS("error.negocio.turno-sin-destinatarios", HttpStatus.UNPROCESSABLE_ENTITY),
+    SINMOV_SIN_DESTINATARIOS("error.negocio.sinmov-sin-destinatarios", HttpStatus.UNPROCESSABLE_ENTITY),
+    RESUMEN_SIN_DESTINATARIOS("error.negocio.resumen-sin-destinatarios", HttpStatus.UNPROCESSABLE_ENTITY),
 
     // genéricas / internas
     ERROR_INTERNO("error.interno.inesperado", HttpStatus.INTERNAL_SERVER_ERROR),

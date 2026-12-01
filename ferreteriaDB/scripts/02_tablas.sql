@@ -724,14 +724,16 @@ CREATE INDEX IF NOT EXISTS idx_ventas_almacen_fecha_local ON ven.ventas(almacen_
 -- V25: + recordatorios diarios de cobranza y rentas (COBRANZA/RENTAS).
 -- V26: + recordatorio diario de stock bajo (STOCK_BAJO / STOCK).
 -- V28: + aviso nocturno de turnos abiertos (TURNO_ABIERTO / TURNO).
+-- V41: + informes semanales PRODUCTOS_SIN_MOV / RESUMEN_SEMANAL.
 CREATE TABLE IF NOT EXISTS notif.notificacion_jobs (
     job_id       BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     tipo         VARCHAR(32) NOT NULL
                  CHECK (tipo IN ('VENTA_TICKET','NOMINA_PAGADA','INFORME_DASHBOARD','CUENTAS_PAGAR',
-                                'COBRANZA','RENTAS','STOCK_BAJO','TURNO_ABIERTO')),
+                                'COBRANZA','RENTAS','STOCK_BAJO','TURNO_ABIERTO',
+                                'PRODUCTOS_SIN_MOV','RESUMEN_SEMANAL')),
     ref_tipo     VARCHAR(16) NOT NULL
                  CHECK (ref_tipo IN ('VENTA','NOMINA','INFORME','CUENTAS','COBRANZA','RENTAS','STOCK',
-                                    'TURNO')),
+                                    'TURNO','SINMOV','SEMANA')),
     ref_id       BIGINT NOT NULL,
     estado       VARCHAR(16) NOT NULL DEFAULT 'PENDIENTE'
                  CHECK (estado IN ('PENDIENTE','PROCESANDO','ENVIADA','ERROR')),
@@ -757,12 +759,13 @@ CREATE TABLE IF NOT EXISTS notif.notificacion_bandeja (
                  CHECK (tipo IN ('VENTA_TICKET','NOMINA_PAGADA','INFORME_DASHBOARD','CUENTAS_PAGAR',
                                 'COBRANZA','RENTAS','STOCK_BAJO','TURNO_ABIERTO',
                                 'VENTA_CANCELADA','COMPRA_CREADA','TURNO_APERTURA','CORTE_CAJA',
-                                'NOMINA_CREADA','CHAT_MENSAJE')),
+                                'NOMINA_CREADA','CHAT_MENSAJE',
+                                'PRODUCTOS_SIN_MOV','RESUMEN_SEMANAL')),
     titulo       VARCHAR(140) NOT NULL,
     detalle      TEXT,
     ref_tipo     VARCHAR(16) NOT NULL
                  CHECK (ref_tipo IN ('VENTA','NOMINA','INFORME','CUENTAS','COBRANZA','RENTAS','STOCK',
-                                    'TURNO','COMPRA','CORTE','CHAT')),
+                                    'TURNO','COMPRA','CORTE','CHAT','SINMOV','SEMANA')),
     ref_id       BIGINT NOT NULL,
     leida_en     TIMESTAMPTZ,
     creada_en    TIMESTAMPTZ NOT NULL DEFAULT now(),

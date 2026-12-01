@@ -4,7 +4,11 @@ import {
   apiCierreDiario,
   apiDashboard,
   apiEnviarInforme,
+  apiEnviarProductosSinMovInforme,
+  apiEnviarResumenSemanalInforme,
   apiEnviarStockBajoInforme,
+  apiEstadoProductosSinMovInforme,
+  apiEstadoResumenSemanalInforme,
   apiEstadoStockBajoInforme,
   apiHorasPico,
   apiInformeEstado,
@@ -303,6 +307,101 @@ describe("recordatorio de stock bajo", () => {
     await expect(apiEstadoStockBajoInforme()).resolves.toEqual(r);
     expect(mock.get).toHaveBeenCalledWith(
       "/reportes/stock-bajo/informe/estado",
+    );
+  });
+});
+
+describe("informe de productos sin movimiento", () => {
+  it("apiEnviarProductosSinMovInforme hace POST al informe", async () => {
+    const r = {
+      fecha: "2026-10-05",
+      destinatarios: 2,
+      emailsEnviados: 2,
+      whatsappsEnviados: 1,
+      productos: 15,
+      dineroDetenido: 12345.67,
+    };
+    mock.post.mockResolvedValueOnce({ data: { success: true, data: r } });
+    await expect(apiEnviarProductosSinMovInforme()).resolves.toEqual(r);
+    expect(mock.post).toHaveBeenCalledWith(
+      "/reportes/productos-sin-movimiento/informe",
+      {},
+    );
+  });
+
+  it("apiEstadoProductosSinMovInforme pide GET al estado", async () => {
+    const r = {
+      fecha: "2026-10-05",
+      yaEnviado: false,
+      estado: null,
+      enviadoEn: null,
+    };
+    mock.get.mockResolvedValueOnce({ data: { success: true, data: r } });
+    await expect(apiEstadoProductosSinMovInforme()).resolves.toEqual(r);
+    expect(mock.get).toHaveBeenCalledWith(
+      "/reportes/productos-sin-movimiento/informe/estado",
+    );
+  });
+});
+
+describe("resumen semanal comercial", () => {
+  it("apiEnviarResumenSemanalInforme hace POST sin params por defecto", async () => {
+    const r = {
+      inicio: "2026-09-28",
+      fin: "2026-10-04",
+      destinatarios: 2,
+      emailsEnviados: 2,
+      whatsappsEnviados: 1,
+      ventas: 50000,
+      topProductos: 10,
+      mejoresVendedores: 5,
+    };
+    mock.post.mockResolvedValueOnce({ data: { success: true, data: r } });
+    await expect(apiEnviarResumenSemanalInforme()).resolves.toEqual(r);
+    expect(mock.post).toHaveBeenCalledWith(
+      "/reportes/resumen-semanal/informe",
+      {},
+      undefined,
+    );
+  });
+
+  it("apiEnviarResumenSemanalInforme mapea rango opcional a params", async () => {
+    const r = {
+      inicio: "2026-09-01",
+      fin: "2026-09-07",
+      destinatarios: 1,
+      emailsEnviados: 1,
+      whatsappsEnviados: 0,
+      ventas: 1000,
+      topProductos: 3,
+      mejoresVendedores: 2,
+    };
+    mock.post.mockResolvedValueOnce({ data: { success: true, data: r } });
+    await expect(
+      apiEnviarResumenSemanalInforme({
+        fechaInicio: "2026-09-01",
+        fechaFin: "2026-09-07",
+      }),
+    ).resolves.toEqual(r);
+    expect(mock.post).toHaveBeenCalledWith(
+      "/reportes/resumen-semanal/informe",
+      {},
+      { params: { fechaInicio: "2026-09-01", fechaFin: "2026-09-07" } },
+    );
+  });
+
+  it("apiEstadoResumenSemanalInforme pide GET al estado", async () => {
+    const r = {
+      inicio: "2026-09-28",
+      fin: "2026-10-04",
+      yaEnviado: true,
+      estado: "ENVIADA",
+      enviadoEn: "2026-10-02T18:00:00Z",
+    };
+    mock.get.mockResolvedValueOnce({ data: { success: true, data: r } });
+    await expect(apiEstadoResumenSemanalInforme()).resolves.toEqual(r);
+    expect(mock.get).toHaveBeenCalledWith(
+      "/reportes/resumen-semanal/informe/estado",
     );
   });
 });

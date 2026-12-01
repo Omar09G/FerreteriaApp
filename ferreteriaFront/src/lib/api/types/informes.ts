@@ -217,6 +217,43 @@ export interface TurnoAbiertoInformeEstado {
   enviadoEn: string | null;
 }
 
+/** Informe semanal de productos sin movimiento (JOB lunes + botón manual). */
+export interface SinMovInformeEnvio {
+  fecha: string;
+  destinatarios: number;
+  emailsEnviados: number;
+  whatsappsEnviados: number;
+  productos: number;
+  dineroDetenido: number;
+}
+
+export interface SinMovInformeEstado {
+  fecha: string;
+  yaEnviado: boolean;
+  estado: string | null;
+  enviadoEn: string | null;
+}
+
+/** Resumen semanal comercial (JOB viernes + botón manual). */
+export interface ResumenSemanalInformeEnvio {
+  inicio: string;
+  fin: string;
+  destinatarios: number;
+  emailsEnviados: number;
+  whatsappsEnviados: number;
+  ventas: number;
+  topProductos: number;
+  mejoresVendedores: number;
+}
+
+export interface ResumenSemanalInformeEstado {
+  inicio: string;
+  fin: string;
+  yaEnviado: boolean;
+  estado: string | null;
+  enviadoEn: string | null;
+}
+
 export interface InformeEstado {
   fechaInicio: string;
   fechaFin: string;
