@@ -62,7 +62,7 @@ class AuthFlowIT {
     WhatsAppMockBandeja bandeja;
 
     int usuarioId;
-    String csrfToken;
+    private static String csrfToken;
 
     @BeforeEach
     void seedUser() {
@@ -97,11 +97,13 @@ class AuthFlowIT {
         jdbc.update("INSERT INTO seg.usuario_roles (usuario_id, rol_id) VALUES (?, ?)",
                 usuarioId, rolId);
         bandeja.limpiar();
-        var csrf = rest.getForEntity("/api/v1/auth/csrf-init", String.class);
-        assertThat(csrf.getStatusCode().is2xxSuccessful()).isTrue();
-        String cookie = csrf.getHeaders().getFirst(HttpHeaders.SET_COOKIE);
-        assertThat(cookie).as("csrf-init debe emitir XSRF-TOKEN").startsWith("XSRF-TOKEN=");
-        csrfToken = cookie.split(";", 2)[0].substring("XSRF-TOKEN=".length());
+        if (csrfToken == null) {
+            var csrf = rest.getForEntity("/api/v1/auth/csrf-init", String.class);
+            assertThat(csrf.getStatusCode().is2xxSuccessful()).isTrue();
+            String cookie = csrf.getHeaders().getFirst(HttpHeaders.SET_COOKIE);
+            assertThat(cookie).as("csrf-init debe emitir XSRF-TOKEN").startsWith("XSRF-TOKEN=");
+            csrfToken = cookie.split(";", 2)[0].substring("XSRF-TOKEN=".length());
+        }
     }
 
     private HttpHeaders json() {
@@ -346,6 +348,7 @@ class AuthFlowIT {
             var ver = rest.postForEntity("/api/v1/auth/otp/verificar", verReq,
                     String.class);
             assertThat(ver.getStatusCode().value())
+                    .as("respuesta de intento %d: %s", i, ver.getBody())
                     .isEqualTo(i < 4 ? 401 : 429);
             assertThat(ver.getBody()).contains(i < 4 ? "OTP_INVALIDO" : "OTP_AGOTADO");
         }

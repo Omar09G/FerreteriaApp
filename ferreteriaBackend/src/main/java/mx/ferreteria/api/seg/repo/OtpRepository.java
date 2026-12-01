@@ -8,6 +8,8 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import mx.ferreteria.api.seg.service.OtpGateway;
 
@@ -70,7 +72,9 @@ public class OtpRepository implements OtpGateway {
                 .update();
     }
 
+    // El intento debe persistir aunque verificar() revierta por OTP_INVALIDO.
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void incrementarIntentos(String challengeId) {
         jdbc.sql("UPDATE seg.otp_desafios SET intentos = intentos + 1 WHERE challenge_id = :c")
                 .param("c", challengeId)
@@ -84,7 +88,9 @@ public class OtpRepository implements OtpGateway {
                 .update();
     }
 
+    // La revocación por agotamiento/expiración también sobrevive a la excepción.
     @Override
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void revocar(String challengeId) {
         jdbc.sql("UPDATE seg.otp_desafios SET revocado_en = now() WHERE challenge_id = :c")
                 .param("c", challengeId)
