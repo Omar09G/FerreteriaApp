@@ -42,6 +42,7 @@ class AuthArtifactPurgeBatchIT {
 
     private int usuarioId;
     private String prefijo;
+    private int siguienteChallenge;
 
     @BeforeEach
     void crearUsuarioDePrueba() {
@@ -80,10 +81,12 @@ class AuthArtifactPurgeBatchIT {
     }
 
     private void insertarDesafiosOtp(int cantidad, Instant expiraEn) {
+        int inicio = siguienteChallenge;
+        siguienteChallenge += cantidad;
         jdbc.batchUpdate("""
                 INSERT INTO seg.otp_desafios (challenge_id, usuario_id, expira_en)
                 VALUES (?, ?, ?)
-                """, java.util.stream.IntStream.range(0, cantidad)
+                """, java.util.stream.IntStream.range(inicio, siguienteChallenge)
                 .mapToObj(i -> new Object[]{prefijo + "-otp-" + i, usuarioId,
                         java.sql.Timestamp.from(expiraEn)})
                 .toList());

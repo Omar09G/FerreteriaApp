@@ -75,6 +75,7 @@ class AuthFlowIT {
         jdbc.update("DELETE FROM seg.usuario_roles WHERE usuario_id IN "
                 + "(SELECT usuario_id FROM seg.usuarios WHERE username='testuser')");
         jdbc.update("DELETE FROM seg.usuarios WHERE username='testuser'");
+        jdbc.update("DELETE FROM rh.empleados WHERE email='test@ferreteria.local'");
         Integer puestoId = jdbc.queryForObject(
                 "SELECT puesto_id FROM cat.puestos WHERE nombre='Auxiliar administrativo'",
                 Integer.class);
@@ -142,16 +143,21 @@ class AuthFlowIT {
         var okReq = new HttpEntity<>(
                 "{\"username\":\"testuser\",\"password\":\"Secreta123\"}", json());
         var ok = rest.postForEntity("/api/v1/auth/login", okReq, String.class);
-        assertThat(ok.getStatusCode().value()).isEqualTo(200);
+        assertThat(ok.getStatusCode().value()).as("respuesta de login: %s", ok.getBody())
+                .isEqualTo(200);
         ChallengeResp ch = challenge(body(ok));
         assertThat(ch.challengeId()).isNotBlank();
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM seg.otp_desafios WHERE challenge_id = ?",
+                Integer.class, ch.challengeId())).isEqualTo(1);
         assertThat(ch.canales()).contains("email", "whatsapp");
 
         var envReq = new HttpEntity<>(
                 "{\"challengeId\":\"" + ch.challengeId() + "\",\"canal\":\"whatsapp\"}",
                 json());
         var env = rest.postForEntity("/api/v1/auth/otp/enviar", envReq, String.class);
-        assertThat(env.getStatusCode().value()).isEqualTo(200);
+        assertThat(env.getStatusCode().value()).as("respuesta de otp/enviar: %s", env.getBody())
+                .isEqualTo(200);
 
         assertThat(bandeja.mensajes()).hasSize(1);
         Matcher m = Pattern.compile("(\\d{6})")
@@ -297,12 +303,19 @@ class AuthFlowIT {
     void otpAgotadoYRefreshRotation() {
         var okReq = new HttpEntity<>(
                 "{\"username\":\"testuser\",\"password\":\"Secreta123\"}", json());
-        ChallengeResp ch = challenge(body(
-                rest.postForEntity("/api/v1/auth/login", okReq, String.class)));
+        var login = rest.postForEntity("/api/v1/auth/login", okReq, String.class);
+        assertThat(login.getStatusCode().value()).as("respuesta de login: %s", login.getBody())
+                .isEqualTo(200);
+        ChallengeResp ch = challenge(body(login));
+        assertThat(ch.challengeId()).isNotBlank();
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM seg.otp_desafios WHERE challenge_id = ?",
+                Integer.class, ch.challengeId())).isEqualTo(1);
         var envReq = new HttpEntity<>("{\"challengeId\":\"" + ch.challengeId()
                 + "\",\"canal\":\"whatsapp\"}", json());
-        assertThat(rest.postForEntity("/api/v1/auth/otp/enviar", envReq, String.class)
-                .getStatusCode().value()).isEqualTo(200);
+        var env = rest.postForEntity("/api/v1/auth/otp/enviar", envReq, String.class);
+        assertThat(env.getStatusCode().value()).as("respuesta de otp/enviar: %s", env.getBody())
+                .isEqualTo(200);
         // 5 intentos erróneos agotan el desafío (los 4 primeros 401, el último 429)
         for (int i = 0; i < 5; i++) {
             var verReq = new HttpEntity<>("{\"challengeId\":\"" + ch.challengeId()
