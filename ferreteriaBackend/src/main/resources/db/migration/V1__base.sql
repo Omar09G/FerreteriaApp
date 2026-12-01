@@ -282,6 +282,8 @@ CREATE TABLE IF NOT EXISTS seg.otp_desafios (
 );
 CREATE INDEX IF NOT EXISTS idx_otp_usuario
     ON seg.otp_desafios(usuario_id, proposito, creado_en DESC);
+CREATE INDEX IF NOT EXISTS idx_otp_expira_purge
+    ON seg.otp_desafios(expira_en, otp_id);
 
 CREATE TABLE IF NOT EXISTS seg.usuario_roles (
     usuario_id INTEGER NOT NULL REFERENCES seg.usuarios(usuario_id) ON DELETE CASCADE,
@@ -833,6 +835,8 @@ CREATE TABLE IF NOT EXISTS notif.notificacion_bandeja (
 );
 CREATE INDEX IF NOT EXISTS idx_bandeja_usuario
     ON notif.notificacion_bandeja(usuario_id, leida_en, creada_en DESC);
+CREATE INDEX IF NOT EXISTS idx_notif_bandeja_purge
+    ON notif.notificacion_bandeja(creada_en, bandeja_id);
 -- Convención del módulo (igual que delta_notificacion_jobs.sql): las tablas
 -- notif pertenecen al rol de aplicación.
 ALTER TABLE notif.notificacion_bandeja OWNER TO ferreteria_app;

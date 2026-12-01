@@ -98,7 +98,7 @@ class AuthServiceTest {
 
     @BeforeEach
     void setUp() {
-        jwtService = new JwtService(new JwtProperties("0123456789abcdef0123456789abcdef", null /*previousSecret*/, 15, 8));
+        jwtService = new JwtService(new JwtProperties(TEST_SECRET, null /*previousSecret*/, 15, 8));
         service = new AuthService(gateway, admin, empleados, encoder,
                 jwtService,
                 new AuthCookieProperties(false, "Lax", "/api/v1/auth", "rt", "at"),
@@ -504,7 +504,7 @@ class AuthServiceTest {
 
     // ── helpers ─────────────────────────────────────────────────────
 
-    private static final String TEST_SECRET = "0123456789abcdef0123456789abcdef";
+    private static final String TEST_SECRET = "x".repeat(32);
 
     /** Refresh JWT firmado con el secret de test, con claims uid/ses opcionales. */
     private String refreshSinClaims(Integer uid, Integer ses) {

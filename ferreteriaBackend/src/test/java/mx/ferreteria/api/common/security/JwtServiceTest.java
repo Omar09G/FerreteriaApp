@@ -13,7 +13,7 @@ import io.jsonwebtoken.ExpiredJwtException;
 
 class JwtServiceTest {
 
-    private static final String SECRET_32 = "0123456789abcdef0123456789abcdef"; // 32 bytes
+    private static final String SECRET_32 = "x".repeat(32);
     private final UserPrincipal user = new UserPrincipal(7, "cajero1", 42, List.of("VENDEDOR", "CAJERO"));
 
     private JwtService svc(int accessMinutes) {

@@ -1,14 +1,14 @@
 package mx.ferreteria.api.seg.service;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.stereotype.Service;
+import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import lombok.RequiredArgsConstructor;
 
 /** Ejecuta una unidad corta de depuración de credenciales ya inutilizables. */
-@Service
+@Component
 @RequiredArgsConstructor
 public class AuthArtifactPurgeBatch {
 

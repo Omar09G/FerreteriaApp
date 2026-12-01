@@ -1,0 +1,12 @@
+# JWTs in the removed collector/root.http had exp claims before 2026-09-01.
+dc4e546bbcb2a8d7006df457303060cf953d71d4:collector/root.http:jwt:1
+5366df1b4b9ec5a4cd76dcd758a03cebe037e65f:collector/root.http:jwt:1
+c7152794a5dfdb424e4cad6ac37bc03896aeeb9b:collector/root.http:jwt:1
+c7152794a5dfdb424e4cad6ac37bc03896aeeb9b:collector/root.http:jwt:8
+
+# Deterministic HMAC test keys; replaced with generated test-only values.
+bcf82a259418912bec7e349f84bd1b3fea21d1c5:ferreteriaBackend/src/test/java/mx/ferreteria/api/seg/service/AuthServiceTest.java:generic-api-key:327
+c7152794a5dfdb424e4cad6ac37bc03896aeeb9b:ferreteriaBackend/src/test/java/mx/ferreteria/api/common/security/JwtServiceTest.java:generic-api-key:16
+
+# Historical local-only JWT_SECRET from .env.example; current example no longer contains it.
+98ad3409cbc7eb0d6d6f31e820b79414eea91f62:ferreteriaDB/deploy/.env.example:generic-api-key:42

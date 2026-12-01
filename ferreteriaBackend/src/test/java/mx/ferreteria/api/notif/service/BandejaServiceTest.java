@@ -138,15 +138,15 @@ class BandejaServiceTest {
     }
 
     @Test
-    @DisplayName("purgarAntiguas: elimina en lotes limitados hasta vaciar el rezago")
+    @DisplayName("purgarAntiguas: elimina el lote parcial sin consulta vacía")
     void purgarAntiguas_procesaVariosLotes() {
         when(repo.purgarAnterioresA(any(Instant.class), eq(BandejaService.LIMITE_LOTE_PURGA)))
-                .thenReturn(1_000, 1_000, 12, 0);
+                .thenReturn(1_000, 1_000, 12);
 
         int borradas = service.purgarAntiguas();
 
         assertThat(borradas).isEqualTo(2_012);
-        verify(repo, times(4)).purgarAnterioresA(any(Instant.class), eq(1_000));
+        verify(repo, times(3)).purgarAnterioresA(any(Instant.class), eq(1_000));
     }
 
     @Test
