@@ -22,6 +22,7 @@ import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -80,8 +81,9 @@ class AuthFlowIT {
 
     @BeforeEach
     void seedUser() {
-        cookies.clear();
-        csrfToken = null;
+        rest.getRestTemplate().setRequestFactory(new SimpleClientHttpRequestFactory());
+        cookies.keySet().removeIf(nombre -> !"XSRF-TOKEN".equals(nombre));
+        csrfToken = cookies.get("XSRF-TOKEN");
         var encoder = new BCryptPasswordEncoder();
         String hash = encoder.encode("Secreta123");
         jdbc.update("DELETE FROM seg.otp_desafios WHERE usuario_id IN "
