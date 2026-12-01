@@ -142,7 +142,7 @@ Detalles y comandos de pruebas/build en el README de cada proyecto.
 ### Frontend (`ferreteriaFront/`)
 
 ```bash
-bunx vitest run                   # suite completa (113 archivos, ~1190 tests)
+bunx vitest run                   # suite completa (122 archivos, 1282 tests)
 bunx vitest run src/test/ventas   # por carpeta/archivo
 bunx vitest run --coverage        # con reporte + gate de thresholds
 bun run lint && bun run build     # los tests también deben tipar (tsc)
@@ -270,6 +270,26 @@ Notas:
   `INFORME_DASHBOARD_CRON` (default `0 0 7 * * *`), `INFORME_DASHBOARD_ZONA`,
   `INFORME_DASHBOARD_JOB_ENABLED=false` (solo manual) / `true` (manual + JOB);
   requiere `APP_NOTIF_ENABLED=true`.
+- **Informes semanales** — dos envíos a GERENTES/ADMINISTRADORES (mismos
+  destinatarios y auditoría que el informe diario; solo envía si hay
+  registros; sin destinatarios con correo → 422 `SINMOV_SIN_DESTINATARIOS` /
+  `RESUMEN_SIN_DESTINATARIOS`):
+  - **Productos sin movimiento** (lunes 09:25, `SINMOV_CRON` default
+    `0 25 9 * * 1`): lista del reporte `GET /reportes/productos-sin-movimiento`,
+    correo con resumen + **Excel** del detalle y WhatsApp con totales.
+    Job `PRODUCTOS_SIN_MOV` (ref_id = epoch day de hoy). Manual:
+    botón **Enviar informe** en Reportes → Inventario sin movimiento
+    (`POST /api/v1/reportes/productos-sin-movimiento/informe` +
+    `GET .../informe/estado` para reenvío). Flag
+    `SINMOV_JOB_ENABLED` (default `true`).
+  - **Resumen semanal comercial** (viernes 18:00, `SEMANA_CRON` default
+    `0 0 18 * * 5`): KPIs lun–vie + top 10 productos y mejores vendedores;
+    correo con tablas HTML y WhatsApp con el total. Job `RESUMEN_SEMANAL`
+    (ref_id = epoch day del lunes del rango: un registro por semana).
+    Manual: tarjeta **Resumen semanal comercial** en Reportes
+    (`POST /api/v1/reportes/resumen-semanal/informe` + `GET .../estado`).
+    Flag `SEMANA_JOB_ENABLED` (default `true`). Esquema V41 +
+    `delta_informes_semanales.sql` (tipos/ref en jobs y bandeja).
 - **Activación** — `APP_NOTIF_ENABLED=true` (compose lo trae; en `bootRun` local
   default `false`: los jobs quedan `PENDIENTE` y se procesan al habilitar).
   Vars: `RABBITMQ_*`, `NOTIF_MAX_INTENTOS`, `MAIL_HOST/PORT` (dev: Mailpit),
@@ -284,8 +304,9 @@ Notas:
   historial al entrar (`GET /api/v1/notificaciones`, `GET /no-leidas`,
   `PATCH /{id}/leida`, `PATCH /leidas`; campana en el header + página
   `/notificaciones`). Eventos: venta creada/cancelada, compra creada,
-  apertura/corte de caja, nómina creada/pagada y los 7 recordatorios
-  (GERENTES/ADMINISTRADORES + el usuario propio: vendedor, cajero, empleado).
+  apertura/corte de caja, nómina creada/pagada y los informes a gerencia
+  (dashboard diario, recordatorios diarios e informes semanales). Dominio:
+  GERENTES/ADMINISTRADORES + el usuario propio (vendedor, cajero, empleado).
   El **chat interno** (`/chat`, 1 a 1 idempotente + grupos, V31) reutiliza el
   mismo stream (tipo `CHAT_MENSAJE`): enviar es `POST /api/v1/chat/{id}/mensajes`
   y el hilo se refresca por SSE con polling de 5 s como respaldo.
@@ -320,7 +341,8 @@ Notas:
 - **BD existentes** — Flyway va deshabilitado en la app, así que un volumen con
   esquema viejo no se migra solo: aplicar en orden los deltas idempotentes de
   `ferreteriaDB/migrations/` (p. ej. `delta_ventas_motivo_cancelacion.sql`,
-  `delta_notificacion_jobs.sql`, `delta_informe_dashboard.sql`) con superusuario.
+  `delta_notificacion_jobs.sql`, `delta_informe_dashboard.sql`,
+  `delta_informes_semanales.sql`) con superusuario.
 
 ## Observabilidad (OTel + Prometheus)
 

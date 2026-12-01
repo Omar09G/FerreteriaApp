@@ -63,12 +63,15 @@ Campana e historial viven en `components/layout/NotificacionBell.tsx` +
 - Reportes y cortes por rango de fechas (default = hoy).
 - POS con sugerencias difusas en vivo (`GET /productos/buscar`, tolera typos,
   debounce 200 ms, clic agrega al ticket; Enter/F3 conservan la búsqueda manual).
-- Recordatorios diarios: botón "Enviar recordatorio"/"Avisar" en Compras →
+- Recordatorios e informes: botón "Enviar recordatorio"/"Avisar" en Compras →
   Cuentas por pagar, Ventas → Cobranza, Ventas → Rentas, Inventario →
   Existencias y Caja (`POST /reportes/{cuentas-pagar,cobranza,rentas,
-  stock-bajo,turnos}/informe`); antes pregunta `GET .../estado` y, si hoy ya
-  se envió, pide confirmación con `ConfirmDialog` (mismo patrón del informe
-  del dashboard).
+  stock-bajo,turnos}/informe`); informes semanales con **Enviar informe**
+  en Reportes → Inventario sin movimiento
+  (`POST /reportes/productos-sin-movimiento/informe`) y **Enviar resumen**
+  en la tarjeta de Reportes (`POST /reportes/resumen-semanal/informe`).
+  Antes pregunta `GET .../estado` y, si ya se envió, pide confirmación con
+  `ConfirmDialog` (mismo patrón del informe del dashboard).
 - POS: sugerencias difusas en vivo, ticket por WhatsApp desde el diálogo de
   venta registrada, dashboard con banner narrativo (hoy vs ayer + estrella),
   cotizaciones con foto de evidencia.
