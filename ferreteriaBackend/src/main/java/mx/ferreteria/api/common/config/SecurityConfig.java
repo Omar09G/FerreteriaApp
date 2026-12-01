@@ -135,7 +135,7 @@ public class SecurityConfig {
                                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
                                 .formLogin(f -> f.disable())
                                 .httpBasic(b -> b.disable())
-                                .anonymous(a -> a.disable())
+                                .anonymous(Customizer.withDefaults())
                                 .logout(l -> l.disable())
                                 .build();
         }

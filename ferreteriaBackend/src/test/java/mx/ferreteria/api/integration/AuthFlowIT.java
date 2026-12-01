@@ -52,6 +52,7 @@ class AuthFlowIT {
         r.add("spring.datasource.password", pg::getPassword);
         r.add("app.jwt.secret", () -> "0123456789abcdef0123456789abcdef");
         r.add("app.rate-limit.enabled", () -> "false");
+        r.add("app.auth.otp.max-intentos", () -> "5");
     }
 
     @Autowired
