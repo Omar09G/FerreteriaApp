@@ -9,9 +9,13 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.authentication.InsufficientAuthenticationException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
@@ -22,6 +26,7 @@ import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import mx.ferreteria.api.common.security.JwtAuthFilter;
 import mx.ferreteria.api.common.security.RestAuthEntryPoint;
+import mx.ferreteria.api.common.i18n.ErrorCode;
 import mx.ferreteria.api.common.web.CorsConfigurationFactory;
 import mx.ferreteria.api.common.web.CorsProperties;
 
@@ -109,7 +114,20 @@ public class SecurityConfig {
                                                                 "/api/v1/auth/register"))
                                 .cors(Customizer.withDefaults())
                                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                                .exceptionHandling(e -> e.authenticationEntryPoint(entryPoint))
+                                .exceptionHandling(e -> e
+                                                .authenticationEntryPoint(entryPoint)
+                                                .accessDeniedHandler((req, res, ex) -> {
+                                                        var authentication = SecurityContextHolder.getContext()
+                                                                        .getAuthentication();
+                                                        if (authentication == null || authentication instanceof AnonymousAuthenticationToken) {
+                                                                entryPoint.commence(req, res,
+                                                                                new InsufficientAuthenticationException(
+                                                                                                ErrorCode.TOKEN_EXPIRADO.name(),
+                                                                                                ex));
+                                                        } else {
+                                                                new AccessDeniedHandlerImpl().handle(req, res, ex);
+                                                        }
+                                                }))
                                 .authorizeHttpRequests(auth -> auth
                                                 .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                                                 .requestMatchers(HttpMethod.GET,

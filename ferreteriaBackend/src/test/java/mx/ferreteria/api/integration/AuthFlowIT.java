@@ -27,6 +27,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import mx.ferreteria.api.common.security.OtpProperties;
 import mx.ferreteria.api.notif.service.WhatsAppMockBandeja;
 
 /**
@@ -63,6 +64,9 @@ class AuthFlowIT {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    OtpProperties otpProperties;
 
     @Autowired
     WhatsAppMockBandeja bandeja;
@@ -269,7 +273,8 @@ class AuthFlowIT {
         // 4. me SIN token -> 401 TOKEN_EXPIRADO
         var anon = new TestRestTemplate().getForEntity(
                 "http://localhost:" + serverPort + "/api/v1/auth/me", String.class);
-        assertThat(anon.getStatusCode().value()).isEqualTo(401);
+        assertThat(anon.getStatusCode().value()).as("respuesta anónima: %s", anon.getBody())
+                .isEqualTo(401);
         assertThat(anon.getBody()).contains("TOKEN_EXPIRADO");
 
         // 5. logout revoca (cookie rt viaja sola); refresh posterior falla
@@ -357,6 +362,7 @@ class AuthFlowIT {
     @Test
     @DisplayName("OTP erróneo repetido agota intentos; refresh rota revocando el hash viejo")
     void otpAgotadoYRefreshRotation() {
+        assertThat(otpProperties.maxIntentos()).as("límite OTP de AuthFlowIT").isEqualTo(5);
         var okReq = new HttpEntity<>(
                 "{\"username\":\"testuser\",\"password\":\"Secreta123\"}", json());
         var login = postJson("/api/v1/auth/login", okReq);
