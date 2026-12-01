@@ -71,10 +71,16 @@ public class OtpRepository implements OtpGateway {
     }
 
     @Override
-    public void incrementarIntentos(String challengeId) {
-        jdbc.sql("UPDATE seg.otp_desafios SET intentos = intentos + 1 WHERE challenge_id = :c")
-                .param("c", challengeId)
-                .update();
+    public int incrementarIntentos(String challengeId, int maxIntentos) {
+        return jdbc.sql("""
+                UPDATE seg.otp_desafios SET intentos = intentos + 1
+                WHERE challenge_id = :c AND intentos < :max
+                RETURNING intentos
+                """)
+                .param("c", challengeId).param("max", maxIntentos)
+                .query(Integer.class)
+                .optional()
+                .orElse(maxIntentos);
     }
 
     @Override

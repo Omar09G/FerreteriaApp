@@ -17,6 +17,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandlerImpl;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
@@ -117,6 +118,10 @@ public class SecurityConfig {
                                 .exceptionHandling(e -> e
                                                 .authenticationEntryPoint(entryPoint)
                                                 .accessDeniedHandler((req, res, ex) -> {
+                                                        if (ex instanceof CsrfException) {
+                                                                new AccessDeniedHandlerImpl().handle(req, res, ex);
+                                                                return;
+                                                        }
                                                         var authentication = SecurityContextHolder.getContext()
                                                                         .getAuthentication();
                                                         if (authentication == null || authentication instanceof AnonymousAuthenticationToken) {

@@ -225,11 +225,12 @@ class OtpServiceTest {
     @DisplayName("verificar código erróneo: OTP_INVALIDO e incrementa intentos")
     void verificar_mal_incrementa() {
         when(otp.findByChallengeId("ch-1")).thenReturn(Optional.of(conCodigo("482913", 0)));
+        when(otp.incrementarIntentos("ch-1", 5)).thenReturn(1);
 
         assertThatThrownBy(() -> service.verificar("ch-1", "000000", RequestMeta.UNKNOWN))
                 .isInstanceOfSatisfying(ValidacionException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.OTP_INVALIDO));
-        verify(otp).incrementarIntentos("ch-1");
+        verify(otp).incrementarIntentos("ch-1", 5);
         verify(otp, never()).consumir(anyString());
     }
 
@@ -237,11 +238,13 @@ class OtpServiceTest {
     @DisplayName("verificar en el último intento: OTP_AGOTADO y revoca")
     void verificar_ultimoIntento_agota() {
         when(otp.findByChallengeId("ch-1")).thenReturn(Optional.of(conCodigo("482913", 4)));
+        when(otp.incrementarIntentos("ch-1", 5)).thenReturn(5);
 
         assertThatThrownBy(() -> service.verificar("ch-1", "000000", RequestMeta.UNKNOWN))
                 .isInstanceOfSatisfying(ValidacionException.class,
                         e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.OTP_AGOTADO));
         verify(otp).revocar("ch-1");
+        verify(otp).incrementarIntentos("ch-1", 5);
         verify(authService, never()).emitirSesion(anyInt(), any(), anyBoolean());
     }
 

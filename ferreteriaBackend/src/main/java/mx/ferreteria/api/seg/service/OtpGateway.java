@@ -40,7 +40,8 @@ public interface OtpGateway {
     /** Fija el hash del código + canal y marca el envío (aplica reenvío). */
     void fijarCodigo(String challengeId, String canal, String codigoHash, Instant expiraEn);
 
-    void incrementarIntentos(String challengeId);
+    /** Incrementa atómicamente sin superar el máximo configurado y devuelve el total. */
+    int incrementarIntentos(String challengeId, int maxIntentos);
 
     void consumir(String challengeId);
 

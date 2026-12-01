@@ -129,9 +129,8 @@ public class OtpService {
         }
         String hash = JwtService.sha256Base64(codigo);
         if (!constanteIgual(hash, desafio.codigoHash())) {
-            otp.incrementarIntentos(challengeId);
-            int restantes = props.maxIntentos() - desafio.intentos() - 1;
-            if (restantes <= 0) {
+            int intentos = otp.incrementarIntentos(challengeId, props.maxIntentos());
+            if (intentos >= props.maxIntentos()) {
                 otp.revocar(challengeId);
                 throw new OtpVerificationException(ErrorCode.OTP_AGOTADO);
             }

@@ -3,9 +3,12 @@ package mx.ferreteria.api.integration;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -73,9 +76,12 @@ class AuthFlowIT {
 
     int usuarioId;
     private static String csrfToken;
+    private static final Map<String, String> cookies = new LinkedHashMap<>();
 
     @BeforeEach
     void seedUser() {
+        cookies.clear();
+        csrfToken = null;
         var encoder = new BCryptPasswordEncoder();
         String hash = encoder.encode("Secreta123");
         jdbc.update("DELETE FROM seg.otp_desafios WHERE usuario_id IN "
@@ -116,27 +122,50 @@ class AuthFlowIT {
         }
         var csrf = rest.getForEntity("/api/v1/auth/csrf-init", String.class);
         assertThat(csrf.getStatusCode().is2xxSuccessful()).isTrue();
-        String cookie = csrf.getHeaders().getFirst(HttpHeaders.SET_COOKIE);
-        assertThat(cookie).as("csrf-init debe emitir XSRF-TOKEN").startsWith("XSRF-TOKEN=");
-        csrfToken = cookie.split(";", 2)[0].substring("XSRF-TOKEN=".length());
+        rememberCookies(csrf);
+        assertThat(csrfToken).as("csrf-init debe emitir XSRF-TOKEN").isNotBlank();
     }
 
-    private void rememberCsrf(ResponseEntity<String> response) {
-        var cookies = response.getHeaders().get(HttpHeaders.SET_COOKIE);
-        if (cookies == null) {
+    private void rememberCookies(ResponseEntity<String> response) {
+        var responseCookies = response.getHeaders().get(HttpHeaders.SET_COOKIE);
+        if (responseCookies == null) {
             return;
         }
-        for (String cookie : cookies) {
-            if (cookie.startsWith("XSRF-TOKEN=")) {
-                String token = cookie.split(";", 2)[0].substring("XSRF-TOKEN=".length());
-                csrfToken = token.isBlank() ? null : token;
+        for (String cookie : responseCookies) {
+            String pair = cookie.split(";", 2)[0];
+            int separador = pair.indexOf('=');
+            if (separador < 0) {
+                continue;
+            }
+            String nombre = pair.substring(0, separador);
+            String valor = pair.substring(separador + 1);
+            boolean eliminada = valor.isBlank() || cookie.toLowerCase().contains("max-age=0");
+            if (eliminada) {
+                cookies.remove(nombre);
+            } else {
+                cookies.put(nombre, valor);
+            }
+            if ("XSRF-TOKEN".equals(nombre)) {
+                csrfToken = eliminada ? null : valor;
             }
         }
     }
 
+    private <T> HttpEntity<T> withCookies(HttpEntity<T> request) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.putAll(request.getHeaders());
+        if (!cookies.isEmpty()) {
+            String value = cookies.entrySet().stream()
+                    .map(cookie -> cookie.getKey() + "=" + cookie.getValue())
+                    .collect(Collectors.joining("; "));
+            headers.set(HttpHeaders.COOKIE, value);
+        }
+        return new HttpEntity<>(request.getBody(), headers);
+    }
+
     private ResponseEntity<String> postJson(String path, HttpEntity<?> request) {
-        ResponseEntity<String> response = rest.postForEntity(path, request, String.class);
-        rememberCsrf(response);
+        ResponseEntity<String> response = rest.postForEntity(path, withCookies(request), String.class);
+        rememberCookies(response);
         return response;
     }
 
@@ -240,10 +269,8 @@ class AuthFlowIT {
     void csrfInvalidoConserva403() {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
-        var response = rest.postForEntity("/api/v1/auth/otp/enviar",
-                new HttpEntity<>("{\"challengeId\":\"invalido\",\"canal\":\"whatsapp\"}", headers),
-                String.class);
-        rememberCsrf(response);
+        var response = postJson("/api/v1/auth/otp/enviar",
+                new HttpEntity<>("{\"challengeId\":\"invalido\",\"canal\":\"whatsapp\"}", headers));
 
         assertThat(response.getStatusCode().value())
                 .as("respuesta de CSRF inválido: %s", response.getBody()).isEqualTo(403);
