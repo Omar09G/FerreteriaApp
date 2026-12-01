@@ -26,6 +26,7 @@ import org.springframework.data.domain.PageRequest;
 import mx.ferreteria.api.common.error.ReglaNegocioException;
 import mx.ferreteria.api.common.error.ValidacionException;
 import mx.ferreteria.api.common.i18n.ErrorCode;
+import mx.ferreteria.api.common.time.ZonaHoraria;
 import mx.ferreteria.api.rh.dto.EmpleadoDtos.EmpleadoCreateRequest;
 import mx.ferreteria.api.rh.dto.EmpleadoDtos.EmpleadoUpdateRequest;
 import mx.ferreteria.api.rh.service.EmpleadoGateway.EmpleadoRow;
@@ -80,7 +81,7 @@ class EmpleadoServiceTest {
         assertThat(r.empleadoId()).isEqualTo(1);
         // fecha/sueldo default viven del lado del servicio (no en NULL explícito)
         verify(gateway).create(new EmpleadoGateway.EmpleadoDatos(3, "Juan", "Pérez", null, null,
-                null, "555", null, "juan@x.mx", null, null, null, null, LocalDate.now(),
+                null, "555", null, "juan@x.mx", null, null, null, null, ZonaHoraria.hoy(),
                 BigDecimal.ZERO, null));
         verify(usuarioAlta, never()).crearUsuarioConRoles(any(), any(), any(), anyInt(), any());
     }

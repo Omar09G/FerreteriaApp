@@ -10,15 +10,17 @@ import org.junit.jupiter.api.Test;
 
 import mx.ferreteria.api.common.error.ValidacionException;
 import mx.ferreteria.api.common.i18n.ErrorCode;
+import mx.ferreteria.api.common.time.ZonaHoraria;
 
 class RangoFechasTest {
 
     @Test
     @DisplayName("sin parámetros: default a hoy (inicio = fin = fecha actual)")
     void sinParametros_defaultHoy() {
+        LocalDate hoy = ZonaHoraria.hoy();
         var r = RangoFechas.of(null, null);
-        assertThat(r.inicio()).isEqualTo(LocalDate.now());
-        assertThat(r.fin()).isEqualTo(LocalDate.now());
+        assertThat(r.inicio()).isEqualTo(hoy);
+        assertThat(r.fin()).isEqualTo(hoy);
     }
 
     @Test

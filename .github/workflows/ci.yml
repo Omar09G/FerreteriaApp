@@ -30,7 +30,15 @@ jobs:
           java-version: "21"
           cache: gradle
       - name: Build + tests + JaCoCo gates
-        run: ./gradlew build
+        run: JWT_SECRET="$(openssl rand -base64 48)" ./gradlew build
+      - name: Upload backend test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-reports
+          path: ferreteriaBackend/build/test-results/test/*.xml
+          if-no-files-found: ignore
+          retention-days: 7
 
   frontend:
     runs-on: ubuntu-latest

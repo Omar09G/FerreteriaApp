@@ -13,7 +13,6 @@ import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -68,7 +67,7 @@ class RentaServiceTest {
     private Renta sampleRenta(Long id, String estado) {
         return Renta.builder()
                 .rentaId(id).folio("R-001").clienteId(1L).almacenId(1)
-                .fechaRenta(Instant.now()).fechaDevEsperada(LocalDate.now().plusDays(7))
+                .fechaRenta(Instant.now()).fechaDevEsperada(ZonaHoraria.hoy().plusDays(7))
                 .deposito(new BigDecimal("500.00")).costoTotal(BigDecimal.ZERO)
                 .estado(estado).usuarioId(1).build();
     }
@@ -157,7 +156,7 @@ class RentaServiceTest {
         stubToResponse();
 
         VenDtos.RentaRequest req = new VenDtos.RentaRequest(
-                1L, 1, null, 1, LocalDate.now().plusDays(14),
+                1L, 1, null, 1, ZonaHoraria.hoy().plusDays(14),
                 new BigDecimal("500.00"),
                 List.of(new VenDtos.RentaDetalleRequest(1L, new BigDecimal("2.000"), new BigDecimal("25.00"))));
 
@@ -172,7 +171,7 @@ class RentaServiceTest {
     @DisplayName("create fecha pasada: lanza ReglaNegocioException")
     void create_pastDate() {
         VenDtos.RentaRequest req = new VenDtos.RentaRequest(
-                1L, 1, null, 1, LocalDate.now().minusDays(1),
+                1L, 1, null, 1, ZonaHoraria.hoy().minusDays(1),
                 new BigDecimal("500.00"), List.of());
 
         assertThatThrownBy(() -> service.create(req))
@@ -320,7 +319,7 @@ class RentaServiceTest {
         Renta r1 = sampleRenta(1L, "ABIERTA");
         Renta r2 = Renta.builder()
                 .rentaId(2L).folio("R-002").clienteId(2L).almacenId(1)
-                .fechaRenta(Instant.now()).fechaDevEsperada(LocalDate.now().plusDays(7))
+                .fechaRenta(Instant.now()).fechaDevEsperada(ZonaHoraria.hoy().plusDays(7))
                 .deposito(new BigDecimal("100.00")).costoTotal(BigDecimal.ZERO)
                 .estado("VENCIDA").usuarioId(1).build();
         Pageable p = pg();
