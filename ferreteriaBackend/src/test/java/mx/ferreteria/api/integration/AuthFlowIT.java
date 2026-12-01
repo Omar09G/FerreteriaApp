@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -55,6 +56,9 @@ class AuthFlowIT {
 
     @Autowired
     TestRestTemplate rest;
+
+    @LocalServerPort
+    int serverPort;
 
     @Autowired
     JdbcTemplate jdbc;
@@ -262,8 +266,8 @@ class AuthFlowIT {
         assertThat(me.getBody()).contains("testuser");
 
         // 4. me SIN token -> 401 TOKEN_EXPIRADO
-        var anon = rest.exchange("/api/v1/auth/me", org.springframework.http.HttpMethod.GET,
-                new HttpEntity<>(json()), String.class);
+        var anon = new TestRestTemplate().getForEntity(
+                "http://localhost:" + serverPort + "/api/v1/auth/me", String.class);
         assertThat(anon.getStatusCode().value()).isEqualTo(401);
         assertThat(anon.getBody()).contains("TOKEN_EXPIRADO");
 
@@ -372,14 +376,14 @@ class AuthFlowIT {
             var verReq = new HttpEntity<>("{\"challengeId\":\"" + ch.challengeId()
                     + "\",\"codigo\":\"00000" + i + "\"}", json());
             var ver = postJson("/api/v1/auth/otp/verificar", verReq);
-            assertThat(ver.getStatusCode().value())
-                    .as("respuesta de intento %d: %s", i, ver.getBody())
-                    .isEqualTo(i < 4 ? 401 : 429);
-            assertThat(ver.getBody()).contains(i < 4 ? "OTP_INVALIDO" : "OTP_AGOTADO");
             assertThat(jdbc.queryForObject(
                     "SELECT intentos FROM seg.otp_desafios WHERE challenge_id = ?",
                     Integer.class, ch.challengeId())).as("intentos persistidos tras paso %d", i)
                     .isEqualTo(i + 1);
+            assertThat(ver.getStatusCode().value())
+                    .as("respuesta de intento %d: %s", i, ver.getBody())
+                    .isEqualTo(i < 4 ? 401 : 429);
+            assertThat(ver.getBody()).contains(i < 4 ? "OTP_INVALIDO" : "OTP_AGOTADO");
         }
         bandeja.limpiar();
 
