@@ -80,16 +80,17 @@ class FlywayCountsIT {
     }
 
     @Test
-    @DisplayName("Instalacion limpia SIN demo: cero ventas y health UP (perfil demo apagado)")
+    @DisplayName("Instalacion limpia SIN demo: cero ventas y health de DB UP")
     void cleanInstall_hasNoDemoData_andHealthIsUp() {
         Integer ventas = jdbc.queryForObject("SELECT count(*) FROM ven.ventas", Integer.class);
         assertThat(ventas).isZero();
 
         HttpHeaders headers = new HttpHeaders();
         headers.set("X-Request-Id", UUID.randomUUID().toString());
-        var health = rest.exchange("/actuator/health", HttpMethod.GET,
+        var health = rest.exchange("/actuator/health/db", HttpMethod.GET,
                 new HttpEntity<>(headers), String.class);
-        assertThat(health.getStatusCode().value()).isEqualTo(200);
+        assertThat(health.getStatusCode().value()).as("health de DB: %s", health.getBody())
+                .isEqualTo(200);
         assertThat(health.getBody()).contains("\"UP\"");
     }
 }

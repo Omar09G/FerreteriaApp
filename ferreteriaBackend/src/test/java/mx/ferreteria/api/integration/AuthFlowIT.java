@@ -49,6 +49,7 @@ class AuthFlowIT {
         r.add("spring.datasource.username", pg::getUsername);
         r.add("spring.datasource.password", pg::getPassword);
         r.add("app.jwt.secret", () -> "0123456789abcdef0123456789abcdef");
+        r.add("app.rate-limit.enabled", () -> "false");
     }
 
     @Autowired
@@ -61,6 +62,7 @@ class AuthFlowIT {
     WhatsAppMockBandeja bandeja;
 
     int usuarioId;
+    String csrfToken;
 
     @BeforeEach
     void seedUser() {
@@ -95,11 +97,19 @@ class AuthFlowIT {
         jdbc.update("INSERT INTO seg.usuario_roles (usuario_id, rol_id) VALUES (?, ?)",
                 usuarioId, rolId);
         bandeja.limpiar();
+        var csrf = rest.getForEntity("/api/v1/auth/csrf-init", String.class);
+        assertThat(csrf.getStatusCode().is2xxSuccessful()).isTrue();
+        String cookie = csrf.getHeaders().getFirst(HttpHeaders.SET_COOKIE);
+        assertThat(cookie).as("csrf-init debe emitir XSRF-TOKEN").startsWith("XSRF-TOKEN=");
+        csrfToken = cookie.split(";", 2)[0].substring("XSRF-TOKEN=".length());
     }
 
     private HttpHeaders json() {
         HttpHeaders h = new HttpHeaders();
         h.setContentType(MediaType.APPLICATION_JSON);
+        if (csrfToken != null) {
+            h.set("X-XSRF-TOKEN", csrfToken);
+        }
         return h;
     }
 
@@ -186,6 +196,19 @@ class AuthFlowIT {
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    @Test
+    @DisplayName("CSRF inválido conserva 403 sin convertirse en TOKEN_EXPIRADO")
+    void csrfInvalidoConserva403() {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        var response = rest.postForEntity("/api/v1/auth/otp/enviar",
+                new HttpEntity<>("{\"challengeId\":\"invalido\",\"canal\":\"whatsapp\"}", headers),
+                String.class);
+
+        assertThat(response.getStatusCode().value())
+                .as("respuesta de CSRF inválido: %s", response.getBody()).isEqualTo(403);
     }
 
     @Test

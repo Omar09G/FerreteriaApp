@@ -18,6 +18,7 @@ import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.web.cors.CorsConfigurationSource;
 
+import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import mx.ferreteria.api.common.security.JwtAuthFilter;
 import mx.ferreteria.api.common.security.RestAuthEntryPoint;
@@ -110,6 +111,7 @@ public class SecurityConfig {
                                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                                 .exceptionHandling(e -> e.authenticationEntryPoint(entryPoint))
                                 .authorizeHttpRequests(auth -> auth
+                                                .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                                                 .requestMatchers(HttpMethod.GET,
                                                                 "/api/v1/auth/csrf-init",
                                                                 "/api/v1/auth/oauth2/google",
