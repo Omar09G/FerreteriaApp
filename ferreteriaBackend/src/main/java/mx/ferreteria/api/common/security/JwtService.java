@@ -75,6 +75,7 @@ public class JwtService {
                 .claim(CLAIM_EMP, user.empleadoId())
                 .claim(CLAIM_ROLES, user.roles())
                 .claim(CLAIM_TYP, TYP_ACCESS)
+                .id(UUID.randomUUID().toString())
                 .issuedAt(Date.from(Instant.now()))
                 .expiration(Date.from(Instant.now().plus(accessTtl)))
                 .signWith(key)

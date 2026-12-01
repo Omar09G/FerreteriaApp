@@ -39,6 +39,17 @@ class JwtServiceTest {
     }
 
     @Test
+    @DisplayName("access: cada emisión tiene un identificador único")
+    void accessToken_uniqueIdPerIssue() {
+        var service = svc(15);
+        Claims first = service.parseAccess(service.createAccessToken(user));
+        Claims second = service.parseAccess(service.createAccessToken(user));
+
+        assertThat(first.getId()).isNotBlank();
+        assertThat(second.getId()).isNotEqualTo(first.getId());
+    }
+
+    @Test
     @DisplayName("access expirado: parse lanza ExpiredJwtException")
     void accessToken_expired_isRejected() {
         String token = svc(-1).createAccessToken(user); // TTL negativo => ya expiró
