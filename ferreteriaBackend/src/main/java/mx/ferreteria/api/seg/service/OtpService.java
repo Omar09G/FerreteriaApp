@@ -101,7 +101,7 @@ public class OtpService {
      * OTP_EXPIRADO; erróneo → OTP_INVALIDO. Con sesión vigente en otro equipo
      * y sin {@code forzarCierre}, la emisión se rechaza con SESION_ACTIVA.
      */
-    @Transactional
+    @Transactional(noRollbackFor = OtpVerificationException.class)
     public LoginResult verificar(String challengeId, String codigo, RequestMeta meta) {
         return verificar(challengeId, codigo, meta, false);
     }
@@ -111,7 +111,7 @@ public class OtpService {
      * explícita de takeover single-session hasta
      * {@link AuthService#emitirSesion(int, RequestMeta, boolean)}.
      */
-    @Transactional
+    @Transactional(noRollbackFor = OtpVerificationException.class)
     public LoginResult verificar(String challengeId, String codigo, RequestMeta meta,
             boolean forzarCierre) {
         var desafio = otp.findByChallengeId(challengeId).orElse(null);
@@ -121,11 +121,11 @@ public class OtpService {
         }
         if (!desafio.expiraEn().isAfter(Instant.now())) {
             otp.revocar(challengeId);
-            throw new ValidacionException(ErrorCode.OTP_EXPIRADO);
+            throw new OtpVerificationException(ErrorCode.OTP_EXPIRADO);
         }
         if (desafio.intentos() >= props.maxIntentos()) {
             otp.revocar(challengeId);
-            throw new ValidacionException(ErrorCode.OTP_AGOTADO);
+            throw new OtpVerificationException(ErrorCode.OTP_AGOTADO);
         }
         String hash = JwtService.sha256Base64(codigo);
         if (!constanteIgual(hash, desafio.codigoHash())) {
@@ -133,9 +133,9 @@ public class OtpService {
             int restantes = props.maxIntentos() - desafio.intentos() - 1;
             if (restantes <= 0) {
                 otp.revocar(challengeId);
-                throw new ValidacionException(ErrorCode.OTP_AGOTADO);
+                throw new OtpVerificationException(ErrorCode.OTP_AGOTADO);
             }
-            throw new ValidacionException(ErrorCode.OTP_INVALIDO);
+            throw new OtpVerificationException(ErrorCode.OTP_INVALIDO);
         }
         // Single-session: avisar ANTES de consumir para que el desafío siga
         // válido cuando el usuario confirme el takeover y reintente con

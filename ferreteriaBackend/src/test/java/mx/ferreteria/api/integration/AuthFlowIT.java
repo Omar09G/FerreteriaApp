@@ -17,6 +17,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -97,16 +98,41 @@ class AuthFlowIT {
         jdbc.update("INSERT INTO seg.usuario_roles (usuario_id, rol_id) VALUES (?, ?)",
                 usuarioId, rolId);
         bandeja.limpiar();
-        if (csrfToken == null) {
-            var csrf = rest.getForEntity("/api/v1/auth/csrf-init", String.class);
-            assertThat(csrf.getStatusCode().is2xxSuccessful()).isTrue();
-            String cookie = csrf.getHeaders().getFirst(HttpHeaders.SET_COOKIE);
-            assertThat(cookie).as("csrf-init debe emitir XSRF-TOKEN").startsWith("XSRF-TOKEN=");
-            csrfToken = cookie.split(";", 2)[0].substring("XSRF-TOKEN=".length());
+        ensureCsrfToken();
+    }
+
+    private void ensureCsrfToken() {
+        if (csrfToken != null) {
+            return;
+        }
+        var csrf = rest.getForEntity("/api/v1/auth/csrf-init", String.class);
+        assertThat(csrf.getStatusCode().is2xxSuccessful()).isTrue();
+        String cookie = csrf.getHeaders().getFirst(HttpHeaders.SET_COOKIE);
+        assertThat(cookie).as("csrf-init debe emitir XSRF-TOKEN").startsWith("XSRF-TOKEN=");
+        csrfToken = cookie.split(";", 2)[0].substring("XSRF-TOKEN=".length());
+    }
+
+    private void rememberCsrf(ResponseEntity<String> response) {
+        var cookies = response.getHeaders().get(HttpHeaders.SET_COOKIE);
+        if (cookies == null) {
+            return;
+        }
+        for (String cookie : cookies) {
+            if (cookie.startsWith("XSRF-TOKEN=")) {
+                String token = cookie.split(";", 2)[0].substring("XSRF-TOKEN=".length());
+                csrfToken = token.isBlank() ? null : token;
+            }
         }
     }
 
+    private ResponseEntity<String> postJson(String path, HttpEntity<?> request) {
+        ResponseEntity<String> response = rest.postForEntity(path, request, String.class);
+        rememberCsrf(response);
+        return response;
+    }
+
     private HttpHeaders json() {
+        ensureCsrfToken();
         HttpHeaders h = new HttpHeaders();
         h.setContentType(MediaType.APPLICATION_JSON);
         if (csrfToken != null) {
@@ -154,7 +180,7 @@ class AuthFlowIT {
     private TokenResp loginConOtp() {
         var okReq = new HttpEntity<>(
                 "{\"username\":\"testuser\",\"password\":\"Secreta123\"}", json());
-        var ok = rest.postForEntity("/api/v1/auth/login", okReq, String.class);
+        var ok = postJson("/api/v1/auth/login", okReq);
         assertThat(ok.getStatusCode().value()).as("respuesta de login: %s", ok.getBody())
                 .isEqualTo(200);
         ChallengeResp ch = challenge(body(ok));
@@ -167,7 +193,7 @@ class AuthFlowIT {
         var envReq = new HttpEntity<>(
                 "{\"challengeId\":\"" + ch.challengeId() + "\",\"canal\":\"whatsapp\"}",
                 json());
-        var env = rest.postForEntity("/api/v1/auth/otp/enviar", envReq, String.class);
+        var env = postJson("/api/v1/auth/otp/enviar", envReq);
         assertThat(env.getStatusCode().value()).as("respuesta de otp/enviar: %s", env.getBody())
                 .isEqualTo(200);
 
@@ -180,7 +206,7 @@ class AuthFlowIT {
         var verReq = new HttpEntity<>(
                 "{\"challengeId\":\"" + ch.challengeId() + "\",\"codigo\":\"" + codigo + "\"}",
                 json());
-        var ver = rest.postForEntity("/api/v1/auth/otp/verificar", verReq, String.class);
+        var ver = postJson("/api/v1/auth/otp/verificar", verReq);
         assertThat(ver.getStatusCode().value()).isEqualTo(200);
         TokenResp t = tokens(body(ver));
         assertThat(t.accessToken()).isNotBlank();
@@ -208,6 +234,7 @@ class AuthFlowIT {
         var response = rest.postForEntity("/api/v1/auth/otp/enviar",
                 new HttpEntity<>("{\"challengeId\":\"invalido\",\"canal\":\"whatsapp\"}", headers),
                 String.class);
+        rememberCsrf(response);
 
         assertThat(response.getStatusCode().value())
                 .as("respuesta de CSRF inválido: %s", response.getBody()).isEqualTo(403);
@@ -219,7 +246,7 @@ class AuthFlowIT {
         // 1. password incorrecta
         var badReq = new HttpEntity<>(
                 "{\"username\":\"testuser\",\"password\":\"mala\"}", json());
-        var bad = rest.postForEntity("/api/v1/auth/login", badReq, String.class);
+        var bad = postJson("/api/v1/auth/login", badReq);
         assertThat(bad.getStatusCode().value()).isEqualTo(401);
         assertThat(bad.getBody()).contains("CREDENCIALES_INVALIDAS");
 
@@ -241,11 +268,9 @@ class AuthFlowIT {
         assertThat(anon.getBody()).contains("TOKEN_EXPIRADO");
 
         // 5. logout revoca (cookie rt viaja sola); refresh posterior falla
-        var out = rest.postForEntity("/api/v1/auth/logout",
-                new HttpEntity<>("{}", json()), String.class);
+        var out = postJson("/api/v1/auth/logout", new HttpEntity<>("{}", json()));
         assertThat(out.getStatusCode().value()).isEqualTo(200);
-        var afterLogout = rest.postForEntity("/api/v1/auth/refresh",
-                new HttpEntity<>("{}", json()), String.class);
+        var afterLogout = postJson("/api/v1/auth/refresh", new HttpEntity<>("{}", json()));
         assertThat(afterLogout.getStatusCode().value()).isEqualTo(401);
 
         // 6. sesión registrada con inicio y cerrada por logout
@@ -270,7 +295,7 @@ class AuthFlowIT {
         // segundo login: el desafío informa que hay sesión activa en otro equipo
         var okReq = new HttpEntity<>(
                 "{\"username\":\"testuser\",\"password\":\"Secreta123\"}", json());
-        var ok = rest.postForEntity("/api/v1/auth/login", okReq, String.class);
+        var ok = postJson("/api/v1/auth/login", okReq);
         assertThat(ok.getStatusCode().value()).isEqualTo(200);
         String challengeJson = body(ok);
         ChallengeResp ch;
@@ -285,7 +310,7 @@ class AuthFlowIT {
 
         var envReq = new HttpEntity<>("{\"challengeId\":\"" + ch.challengeId()
                 + "\",\"canal\":\"whatsapp\"}", json());
-        assertThat(rest.postForEntity("/api/v1/auth/otp/enviar", envReq, String.class)
+        assertThat(postJson("/api/v1/auth/otp/enviar", envReq)
                 .getStatusCode().value()).isEqualTo(200);
         assertThat(bandeja.mensajes()).hasSize(1);
         Matcher m = Pattern.compile("(\\d{6})")
@@ -297,15 +322,16 @@ class AuthFlowIT {
         // sin confirmación: 409 SESION_ACTIVA y el desafío sigue válido
         var sinForzar = new HttpEntity<>("{\"challengeId\":\"" + ch.challengeId()
                 + "\",\"codigo\":\"" + codigo + "\"}", json());
-        var r409 = rest.postForEntity("/api/v1/auth/otp/verificar", sinForzar, String.class);
+        var r409 = postJson("/api/v1/auth/otp/verificar", sinForzar);
         assertThat(r409.getStatusCode().value()).isEqualTo(409);
         assertThat(r409.getBody()).contains("SESION_ACTIVA");
 
         // con confirmación: takeover (200) + aviso de cierre por whatsapp
         var conForzar = new HttpEntity<>("{\"challengeId\":\"" + ch.challengeId()
                 + "\",\"codigo\":\"" + codigo + "\",\"forzarCierre\":true}", json());
-        var ok2 = rest.postForEntity("/api/v1/auth/otp/verificar", conForzar, String.class);
-        assertThat(ok2.getStatusCode().value()).isEqualTo(200);
+        var ok2 = postJson("/api/v1/auth/otp/verificar", conForzar);
+        assertThat(ok2.getStatusCode().value()).as("respuesta de takeover: %s", ok2.getBody())
+                .isEqualTo(200);
         TokenResp t2 = tokens(body(ok2));
         assertThat(t2.accessToken()).isNotBlank();
         assertThat(bandeja.mensajes()).hasSize(1);
@@ -328,7 +354,7 @@ class AuthFlowIT {
     void otpAgotadoYRefreshRotation() {
         var okReq = new HttpEntity<>(
                 "{\"username\":\"testuser\",\"password\":\"Secreta123\"}", json());
-        var login = rest.postForEntity("/api/v1/auth/login", okReq, String.class);
+        var login = postJson("/api/v1/auth/login", okReq);
         assertThat(login.getStatusCode().value()).as("respuesta de login: %s", login.getBody())
                 .isEqualTo(200);
         ChallengeResp ch = challenge(body(login));
@@ -338,27 +364,29 @@ class AuthFlowIT {
                 Integer.class, ch.challengeId())).isEqualTo(1);
         var envReq = new HttpEntity<>("{\"challengeId\":\"" + ch.challengeId()
                 + "\",\"canal\":\"whatsapp\"}", json());
-        var env = rest.postForEntity("/api/v1/auth/otp/enviar", envReq, String.class);
+        var env = postJson("/api/v1/auth/otp/enviar", envReq);
         assertThat(env.getStatusCode().value()).as("respuesta de otp/enviar: %s", env.getBody())
                 .isEqualTo(200);
         // 5 intentos erróneos agotan el desafío (los 4 primeros 401, el último 429)
         for (int i = 0; i < 5; i++) {
             var verReq = new HttpEntity<>("{\"challengeId\":\"" + ch.challengeId()
                     + "\",\"codigo\":\"00000" + i + "\"}", json());
-            var ver = rest.postForEntity("/api/v1/auth/otp/verificar", verReq,
-                    String.class);
+            var ver = postJson("/api/v1/auth/otp/verificar", verReq);
             assertThat(ver.getStatusCode().value())
                     .as("respuesta de intento %d: %s", i, ver.getBody())
                     .isEqualTo(i < 4 ? 401 : 429);
             assertThat(ver.getBody()).contains(i < 4 ? "OTP_INVALIDO" : "OTP_AGOTADO");
+            assertThat(jdbc.queryForObject(
+                    "SELECT intentos FROM seg.otp_desafios WHERE challenge_id = ?",
+                    Integer.class, ch.challengeId())).as("intentos persistidos tras paso %d", i)
+                    .isEqualTo(i + 1);
         }
         bandeja.limpiar();
 
         // nuevo login + OTP válido para la parte de rotación
         TokenResp t1 = loginConOtp();
         var req = new HttpEntity<>("{}", json());
-        TokenResp t2 = tokens(body(
-                rest.postForEntity("/api/v1/auth/refresh", req, String.class)));
+        TokenResp t2 = tokens(body(postJson("/api/v1/auth/refresh", req)));
         assertThat(t2.accessToken()).isNotBlank();
         assertThat(t2.accessToken()).isNotEqualTo(t1.accessToken());
     }
