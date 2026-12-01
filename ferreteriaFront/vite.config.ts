@@ -60,6 +60,10 @@ export default defineConfig(({ mode }) => {
 			environment: "jsdom",
 			setupFiles: ["./src/test/setup.ts"],
 			globals: true,
+			// Cobertura (v8) instrumenta y enlentece flujos UI largos (POS);
+			// el default de 5s produce falsos timeouts solo con --coverage.
+			testTimeout: 15_000,
+			hookTimeout: 15_000,
 			// Todos los tests viven en src/test/ (espejo de src/). Nada de
 			// *.test.* junto al código fuente.
 			include: ["src/test/**/*.{test,spec}.{ts,tsx}"],

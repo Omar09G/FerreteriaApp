@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import type { ReactNode } from "react";
+import Swal from "sweetalert2";
 
 import ComprasAnalisisPage from "@/features/reportes/ComprasAnalisisPage";
 import { ToastProvider } from "@/components/ui/Toast";
@@ -39,6 +40,10 @@ const analisis: CompraAnalisis = {
 		},
 	],
 };
+
+vi.mock("sweetalert2", () => ({
+	default: { fire: vi.fn(), showLoading: vi.fn(), close: vi.fn() },
+}));
 
 vi.mock("recharts", () => ({
 	ResponsiveContainer: ({ children }: { children: React.ReactNode }) => (
@@ -105,5 +110,26 @@ describe("ComprasAnalisisPage", () => {
 		renderPage();
 
 		expect(await screen.findByText("Sin compras en el periodo")).toBeInTheDocument();
+	});
+
+	it("muestra toast cuando el reporte falla", async () => {
+		vi.mocked(apiAnalisisCompras).mockRejectedValueOnce(
+			new Error("fallo de red"),
+		);
+		renderPage();
+		await waitFor(() =>
+			expect(vi.mocked(Swal.fire)).toHaveBeenCalledWith(
+				expect.objectContaining({
+					text: expect.stringContaining("fallo de red"),
+				}),
+			),
+		);
+	});
+
+	it("enlaza a la sección de reportes", async () => {
+		renderPage();
+		expect(
+			await screen.findByRole("link", { name: /ver reportes/i }),
+		).toHaveAttribute("href", "/reportes");
 	});
 });

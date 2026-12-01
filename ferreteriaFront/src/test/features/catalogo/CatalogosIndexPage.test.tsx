@@ -77,6 +77,7 @@ describe("CatalogosIndexPage", () => {
 		expect(
 			screen.getByRole("link", { name: /Inventado/ }),
 		).toHaveAttribute("href", "/catalogos/inventado");
+		expect(screen.getAllByText("Editar catálogo")).toHaveLength(2);
 	});
 
 	it("muestra estado vacío sin catálogos", async () => {
@@ -85,5 +86,23 @@ describe("CatalogosIndexPage", () => {
 		expect(
 			await screen.findByText("No hay catálogos disponibles."),
 		).toBeInTheDocument();
+	});
+
+	it("usa el icono por defecto para claves sin icono propio", async () => {
+		panelesMock.mockResolvedValueOnce([
+			{
+				clave: "zzz_desconocido",
+				tabla: "cat.zzz",
+				nombre: "Desconocido",
+				pk: "id",
+				campos: [],
+				soportaBajaLogica: false,
+			},
+		] as never);
+		renderPage();
+		expect(await screen.findByText("Desconocido")).toBeInTheDocument();
+		expect(
+			screen.getByRole("link", { name: /Desconocido/ }),
+		).toHaveAttribute("href", "/catalogos/zzz_desconocido");
 	});
 });
