@@ -14,7 +14,7 @@
 # ----------------------------------------------------------------------------
 # Stage 1: build
 # ----------------------------------------------------------------------------
-FROM gradle:9.9.2-jdk21@sha256:f8c4f7de6ec4f367cbf7fc46db08129ea6a6e9487995bb705c61fbc20f3bc545 AS build
+FROM gradle:9.9.4-jdk21@sha256:19299915aea1616dbc8d366516f60ca5f7c0d6f150b36146c9ba00bb801e2ed2 AS build
 WORKDIR /home/gradle/project
 
 # Cache de descriptores Gradle: solo cambia si build.gradle.kts/gradle.properties
